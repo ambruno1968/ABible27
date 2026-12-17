@@ -536,10 +536,61 @@
       .tablet-only { display: none !important; }
       .mobile-only { display: inline-flex !important; }
 
+      header.topbar {
+        height: 50px;
+        padding: 0 0.5rem;
+      }
+
+      header.topbar .topbar-group {
+        width: 100%;
+        gap: 0.35rem;
+      }
+
+      header.topbar .brand-title {
+        font-size: 0.9rem;
+      }
+
+      #book-select {
+        flex: 1;
+        min-width: 0;
+        font-size: 0.84rem;
+        padding: 0.35rem 0.4rem;
+      }
+
+      #chapter-select {
+        flex-shrink: 0;
+        font-size: 0.84rem;
+        padding: 0.35rem 0.4rem;
+      }
+
+      #topbar-actions {
+        display: none !important;
+      }
+
+      .mobile-bottom-bar {
+        display: flex !important;
+        height: 52px;
+        background: var(--bg-surface);
+        border-top: 1px solid var(--border);
+        align-items: center;
+        justify-content: space-around;
+        padding: 0 0.5rem;
+        flex-shrink: 0;
+        z-index: 25;
+      }
+
+      .mobile-bottom-bar button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.42rem 0.75rem;
+        font-size: 0.85rem;
+      }
+
       aside#sidebar {
         position: fixed;
-        top: 54px;
-        bottom: 0;
+        top: 50px;
+        bottom: 52px;
         left: 0;
         z-index: 40;
         margin-left: 0;
@@ -557,7 +608,7 @@
         bottom: 0;
         width: 100%;
         max-width: 100%;
-        height: 72dvh;
+        height: 74dvh;
         z-index: 45;
         border-left: none;
         border-top: 2px solid var(--accent);
@@ -570,7 +621,7 @@
       }
 
       #reader {
-        padding: 0.75rem 0.85rem 2rem;
+        padding: 0.75rem 0.85rem 1.5rem;
       }
     }
   </style>
@@ -586,7 +637,7 @@
       <button type="button" id="btn-next-chap" class="btn-secondary tablet-only" title="Capitolo successivo">►</button>
     </div>
 
-    <div class="topbar-group">
+    <div class="topbar-group" id="topbar-actions">
       <select id="version-select" class="tablet-only" aria-label="Versione Bibbia"></select>
       <button type="button" id="btn-font-dec" class="btn-secondary tablet-only" title="Riduci testo">A-</button>
       <button type="button" id="btn-font-inc" class="btn-secondary tablet-only" title="Ingrandisci testo">A+</button>
@@ -674,6 +725,12 @@
         <div class="notes-scope-bar">
           <button type="button" class="notes-scope-btn active" data-scope="chapter">Note del capitolo</button>
           <button type="button" class="notes-scope-btn" data-scope="all">Tutte le note</button>
+          <button type="button" id="btn-toggle-notes-search" class="btn-secondary" title="Cerca nelle note" style="padding:0.3rem 0.55rem;font-size:0.78rem;">🔍</button>
+        </div>
+
+        <div id="notes-search-bar" style="display:none;gap:0.35rem;align-items:center;">
+          <input type="text" id="notes-search-input" placeholder="Cerca nelle note..." style="flex:1;min-width:0;font-size:0.82rem;padding:0.35rem 0.55rem;">
+          <button type="button" id="btn-clear-notes-search" class="btn-icon-sm" title="Chiudi ricerca">✕</button>
         </div>
 
         <div id="notes-list" style="display:flex;flex-direction:column;gap:0.45rem;overflow-y:auto;"></div>
@@ -702,6 +759,14 @@
   </div>
 
   <div id="mobile-backdrop"></div>
+
+  <!-- MOBILE BOTTOM BAR (< 768px) -->
+  <nav class="mobile-bottom-bar mobile-only" aria-label="Azioni rapide">
+    <button type="button" id="m-btn-notes" class="btn-primary">📝 Note</button>
+    <button type="button" id="m-btn-sync" class="btn-secondary" title="Cloud Google Drive">☁️ Cloud</button>
+    <button type="button" id="m-btn-theme" class="btn-secondary" title="Cambia tema">☀️</button>
+    <button type="button" id="m-btn-credits" class="btn-secondary" title="Crediti & QR">ℹ️</button>
+  </nav>
 
   <!-- FLOATING SELECTION BAR (SOTTOLINEATURA + DIZIONARIO) -->
   <div id="selection-bar">
@@ -764,7 +829,7 @@
       </div>
 
       <div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.85rem;">
-        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.1.0</span></div>
+        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.2.0</span></div>
         <div style="margin-top:0.4rem;font-size:0.95rem;">Creatore: <strong>BAM68</strong></div>
         <div style="margin-top:0.35rem;font-size:0.8rem;color:var(--text-muted);">
           Versioni incluse: NR 2006, Nuova Diodati, Riveduta 2020.<br>

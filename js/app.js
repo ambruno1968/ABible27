@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.2.0';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -37,6 +37,7 @@
   let savedSelectionRange = null;
   let noteSaveTimer = null;
   let notesScope = 'chapter'; // 'chapter' | 'all'
+  let notesSearchQuery = '';
 
   // --- HELPERS ---
   const isMobilePhone = () => window.innerWidth < 768;
@@ -102,8 +103,11 @@
     currentTheme = theme;
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem(AB27Storage.KEYS.THEME, theme);
+    const icon = theme === 'dark' ? '☀️' : '🌙';
     const btn = document.getElementById('btn-theme');
-    if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+    if (btn) btn.textContent = icon;
+    const mBtn = document.getElementById('m-btn-theme');
+    if (mBtn) mBtn.textContent = icon;
   }
 
   function applyFontSize(size) {
@@ -557,8 +561,13 @@
     const list = document.getElementById('notes-list');
     if (!list) return;
 
+    const q = notesSearchQuery.trim().toLowerCase();
     const entries = Object.values(myNotes).filter((n) => {
       if (!n?.text) return false;
+      if (q) {
+        const ref = `${n.book} ${n.chapter}:${n.verse}`.toLowerCase();
+        return n.text.toLowerCase().includes(q) || ref.includes(q);
+      }
       if (notesScope === 'chapter') {
         return n.book === currentBook && Number(n.chapter) === currentChapter;
       }
@@ -814,17 +823,59 @@
     }
     list.innerHTML = '';
     bookmarks.forEach((b, idx) => {
+      const refText = `${b.book} ${b.chapter}:${b.verse}`;
+      const displayLabel = b.label ? b.label : refText;
       const row = document.createElement('div');
       row.className = 'bookmark-item';
       row.innerHTML = `
-        <span class="bookmark-link">${b.book} ${b.chapter}:${b.verse}</span>
-        <button type="button" class="btn-icon-sm" title="Rimuovi">✕</button>
+        <div class="bookmark-link" style="flex:1;min-width:0;overflow:hidden;">
+          <div class="bookmark-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;">${escapeHtml(displayLabel)}</div>
+          ${b.label ? `<div style="font-size:0.7rem;color:var(--text-muted);">${escapeHtml(refText)}</div>` : ''}
+        </div>
+        <div style="display:flex;gap:0.15rem;flex-shrink:0;">
+          <button type="button" class="btn-icon-sm btn-rename-bookmark" title="Rinomina">✏️</button>
+          <button type="button" class="btn-icon-sm btn-remove-bookmark" title="Rimuovi">✕</button>
+        </div>
       `;
       row.querySelector('.bookmark-link').onclick = () => {
         navigateTo(b.book, b.chapter, b.verse);
         if (isMobilePhone()) closeSidebar();
       };
-      row.querySelector('button').onclick = () => {
+      row.querySelector('.btn-rename-bookmark').onclick = (e) => {
+        e.stopPropagation();
+        const linkDiv = row.querySelector('.bookmark-link');
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = b.label || refText;
+        input.style.cssText = 'width:100%;font-size:0.8rem;padding:0.2rem 0.4rem;';
+        linkDiv.innerHTML = '';
+        linkDiv.appendChild(input);
+        input.focus();
+        input.select();
+
+        let committed = false;
+        const commitRename = () => {
+          if (committed) return;
+          committed = true;
+          const next = input.value.trim();
+          if (next && next !== refText) {
+            b.label = next;
+          } else {
+            delete b.label;
+          }
+          AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, bookmarks);
+          renderBookmarks();
+        };
+        input.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') commitRename();
+          if (ev.key === 'Escape') {
+            committed = true;
+            renderBookmarks();
+          }
+        });
+        input.addEventListener('blur', commitRename);
+      };
+      row.querySelector('.btn-remove-bookmark').onclick = () => {
         bookmarks.splice(idx, 1);
         AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, bookmarks);
         renderBookmarks();
@@ -900,6 +951,18 @@
     document.getElementById('btn-theme')?.addEventListener('click', () => {
       applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
     });
+    document.getElementById('m-btn-theme')?.addEventListener('click', () => {
+      applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+    });
+    document.getElementById('m-btn-sync')?.addEventListener('click', () => {
+      document.getElementById('btn-open-sync')?.click();
+    });
+    document.getElementById('m-btn-credits')?.addEventListener('click', () => {
+      document.getElementById('btn-open-credits')?.click();
+    });
+    document.getElementById('m-btn-notes')?.addEventListener('click', () => {
+      document.getElementById('btn-mobile-notes')?.click();
+    });
     document.getElementById('btn-font-dec')?.addEventListener('click', () => applyFontSize(currentFontSize - 0.08));
     document.getElementById('btn-font-inc')?.addEventListener('click', () => applyFontSize(currentFontSize + 0.08));
 
@@ -971,6 +1034,33 @@
         btn.classList.add('active');
         renderNotesList();
       });
+    });
+
+    // Discreet collapsible notes search bar
+    const notesSearchBar = document.getElementById('notes-search-bar');
+    const notesSearchInput = document.getElementById('notes-search-input');
+    document.getElementById('btn-toggle-notes-search')?.addEventListener('click', () => {
+      if (!notesSearchBar) return;
+      const isOpen = notesSearchBar.style.display === 'flex';
+      if (isOpen) {
+        notesSearchBar.style.display = 'none';
+        notesSearchQuery = '';
+        if (notesSearchInput) notesSearchInput.value = '';
+        renderNotesList();
+      } else {
+        notesSearchBar.style.display = 'flex';
+        notesSearchInput?.focus();
+      }
+    });
+    notesSearchInput?.addEventListener('input', (e) => {
+      notesSearchQuery = e.target.value || '';
+      renderNotesList();
+    });
+    document.getElementById('btn-clear-notes-search')?.addEventListener('click', () => {
+      if (notesSearchBar) notesSearchBar.style.display = 'none';
+      notesSearchQuery = '';
+      if (notesSearchInput) notesSearchInput.value = '';
+      renderNotesList();
     });
 
     // Text selection -> Floating underline/dictionary bar
