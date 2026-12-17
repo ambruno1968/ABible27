@@ -10,6 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" async defer></script>
   <style>
     :root {
       --bg-primary: #0f172a;
@@ -591,6 +592,7 @@
       <button type="button" id="btn-font-inc" class="btn-secondary tablet-only" title="Ingrandisci testo">A+</button>
       <button type="button" id="btn-theme" class="btn-secondary" title="Cambia tema">☀️</button>
       <button type="button" id="btn-open-sync" class="btn-secondary" title="Cloud Google Drive">☁️ Cloud</button>
+      <button type="button" id="btn-open-credits" class="btn-secondary" title="Crediti & QR Download">ℹ️</button>
       <button type="button" id="btn-mobile-notes" class="btn-primary mobile-only">📝 Note</button>
     </div>
   </header>
@@ -750,6 +752,31 @@
       </div>
 
       <div id="sync-status-msg" class="sync-status"></div>
+    </div>
+  </div>
+
+  <!-- CREDITS & QR CODE MODAL -->
+  <div class="modal-backdrop" id="credits-modal">
+    <div class="modal-card" style="text-align:center;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;font-size:1.1rem;">ℹ️ ABible27 — Crediti & Scarico</h3>
+        <button type="button" id="btn-close-credits" class="btn-secondary">✕</button>
+      </div>
+
+      <div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.85rem;">
+        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.1.0</span></div>
+        <div style="margin-top:0.4rem;font-size:0.95rem;">Creatore: <strong>BAM68</strong></div>
+        <div style="margin-top:0.35rem;font-size:0.8rem;color:var(--text-muted);">
+          Versioni incluse: NR 2006, Nuova Diodati, Riveduta 2020.<br>
+          Le note personali si legano automaticamente a tutte le versioni.
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;align-items:center;gap:0.5rem;">
+        <div style="font-size:0.85rem;font-weight:600;">Inquadra il QR Code per scaricare / aprire la PWA</div>
+        <div id="credits-qr-container" style="background:#ffffff;padding:0.65rem;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;"></div>
+        <a id="credits-download-url" href="https://ambruno1968.github.io/ABible27/" target="_blank" rel="noopener" style="font-size:0.78rem;color:var(--accent);word-break:break-all;">https://ambruno1968.github.io/ABible27/</a>
+      </div>
     </div>
   </div>
 

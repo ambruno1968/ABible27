@@ -3,6 +3,7 @@ const path = require('node:path');
 
 const lpjPath = process.argv[2];
 const outPath = process.argv[3] || path.resolve(__dirname, '../data/default_bible.json');
+const versionLabel = process.argv[4] || 'NR 2006';
 const booksPath = path.resolve(__dirname, '../data/books.json');
 
 if (!lpjPath || !fs.existsSync(lpjPath)) {
@@ -14,9 +15,19 @@ const books = JSON.parse(fs.readFileSync(booksPath, 'utf8'));
 const bookById = new Map(books.map((b) => [b.id, b]));
 
 const buf = fs.readFileSync(lpjPath);
-const chapTable = buf.readUInt32BE(1960);
-const verseTable = buf.readUInt32BE(1964);
-const verseTableEnd = buf.readUInt32BE(1968);
+const genIdx = buf.indexOf('Nel principio');
+if (genIdx < 0) {
+  throw new Error('Impossibile trovare l\'inizio del testo biblico nel file .lpj');
+}
+const lptIdx = buf.lastIndexOf('<lpt>', genIdx);
+const anchor = (lptIdx > 0 && genIdx - lptIdx < 500) ? lptIdx : genIdx;
+const txtStart = buf.readUInt32BE(anchor - 40);
+if (txtStart !== anchor) {
+  throw new Error(`Header .lpj non allineato: txtStart=${txtStart}, anchor=${anchor}`);
+}
+const chapTable = buf.readUInt32BE(anchor - 36);
+const verseTable = buf.readUInt32BE(anchor - 32);
+const verseTableEnd = buf.readUInt32BE(anchor - 28);
 
 function decodeEntities(str) {
   return str
@@ -63,7 +74,7 @@ for (let lpBookId = 1; lpBookId <= 73; lpBookId++) {
       const startOff = buf.readUInt32BE(verseTable + verseIdx * 4);
       const endOff = (verseIdx + 1) * 4 < (verseTableEnd - verseTable)
         ? buf.readUInt32BE(verseTable + (verseIdx + 1) * 4)
-        : buf.readUInt32BE(1960);
+        : chapTable;
 
       // Some .lpj files store the last verse end at chapTable
       const safeEnd = endOff > startOff && endOff <= chapTable ? endOff : chapTable;
@@ -72,7 +83,7 @@ for (let lpBookId = 1; lpBookId <= 73; lpBookId++) {
 
       result.push({
         language: 'Italian',
-        version: 'NR 2006',
+        version: versionLabel,
         testament: bookMeta.testament === 'AT' ? 'Old' : 'New',
         book: bookMeta.code66,
         chapter: ch,

@@ -1,11 +1,13 @@
-const CACHE_NAME = 'abible27-v2';
+const CACHE_NAME = 'abible27-v3';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
   './icon.svg',
   './data/books.json',
-  './data/default_bible.json'
+  './data/default_bible.json',
+  './data/nuova_diodati.json',
+  './data/riveduta_2020.json'
 ];
 
 self.addEventListener('install', (event) => {

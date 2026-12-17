@@ -3,6 +3,14 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
+  const APP_VERSION = '1.1.0';
+  const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
+  const BUILT_IN_VERSIONS = [
+    { name: 'NR 2006', url: './data/default_bible.json' },
+    { name: 'Nuova Diodati', url: './data/nuova_diodati.json' },
+    { name: 'Riveduta 2020', url: './data/riveduta_2020.json' }
+  ];
+
   // --- STATE ---
   let books = [];
   let bookByCode66 = new Map();
@@ -145,18 +153,25 @@
 
   async function loadAvailableVersions() {
     let storedNames = await AB27Storage.listBibleVersions();
-    if (!storedNames.includes('NR 2006')) {
-      setReaderLoading('Caricamento Nuova Riveduta 2006...');
-      const res = await fetch('./data/default_bible.json');
-      const raw = await res.json();
-      const { versionName, verses } = normalizeBibleRows(raw, 'NR 2006');
-      await AB27Storage.saveBibleVersion(versionName, verses);
-      // Remove legacy NR 1994 seed if it was auto-seeded before NR 2006
+    const missing = BUILT_IN_VERSIONS.filter((v) => !storedNames.includes(v.name));
+
+    if (missing.length > 0) {
+      setReaderLoading(`Caricamento versioni bibliche (${missing.map((m) => m.name).join(', ')})...`);
+      for (const item of missing) {
+        try {
+          const res = await fetch(item.url);
+          if (!res.ok) continue;
+          const raw = await res.json();
+          const { verses } = normalizeBibleRows(raw, item.name);
+          await AB27Storage.saveBibleVersion(item.name, verses);
+        } catch (err) {
+          console.warn(`Errore caricamento ${item.name}:`, err);
+        }
+      }
       if (storedNames.includes('NR 1994') && storedNames.length === 1) {
         await AB27Storage.deleteBibleVersion('NR 1994');
       }
       storedNames = await AB27Storage.listBibleVersions();
-      currentVersion = versionName;
     }
 
     availableVersions = storedNames;
@@ -1083,6 +1098,43 @@
     document.getElementById('btn-close-sync')?.addEventListener('click', () => {
       document.getElementById('sync-modal')?.classList.remove('open');
     });
+
+    // Credits & QR Modal
+    document.getElementById('btn-open-credits')?.addEventListener('click', () => {
+      openCreditsModal();
+    });
+    document.getElementById('btn-close-credits')?.addEventListener('click', () => {
+      document.getElementById('credits-modal')?.classList.remove('open');
+    });
+  }
+
+  function openCreditsModal() {
+    const modal = document.getElementById('credits-modal');
+    const verEl = document.getElementById('credits-version-badge');
+    const urlEl = document.getElementById('credits-download-url');
+    const qrBox = document.getElementById('credits-qr-container');
+
+    const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    const targetUrl = isLocal ? PUBLIC_PWA_URL : `${location.origin}${location.pathname}`;
+
+    if (verEl) verEl.textContent = `v${APP_VERSION}`;
+    if (urlEl) {
+      urlEl.textContent = targetUrl;
+      urlEl.href = targetUrl;
+    }
+
+    if (qrBox) {
+      if (typeof window.qrcode === 'function') {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(targetUrl);
+        qr.make();
+        qrBox.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2 });
+      } else {
+        qrBox.innerHTML = `<div style="color:#0f172a;font-size:0.8rem;padding:0.5rem;">QR disponibile online su:<br><strong>${escapeHtml(targetUrl)}</strong></div>`;
+      }
+    }
+
+    modal?.classList.add('open');
   }
 
   document.addEventListener('DOMContentLoaded', init);

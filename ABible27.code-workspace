@@ -1,8 +1,13 @@
 {
-  "folders": [
-    {
-      "path": "."
-    }
-  ],
-  "settings": {}
+	"folders": [
+		{
+			"path": "../ABible26"
+		},
+		{
+			"path": "."
+		}
+	],
+	"settings": {
+		"java.project.explorer.showNonJavaResources": true
+	}
 }
