@@ -4,6 +4,7 @@
  */
 const AB27DriveSync = (() => {
   const DEFAULT_CLIENT_ID = '1052220339016-73rfh5oqv1076um2h8lh4enlu1dfdihb.apps.googleusercontent.com';
+  const DRIVE_FOLDER_NAME = 'ABible27';
   const DRIVE_FILE_NAME = 'abible27_notes_sync.json';
   const SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
 
@@ -166,8 +167,33 @@ const AB27DriveSync = (() => {
     };
   }
 
-  async function findDriveFile() {
-    const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+  async function ensureDriveFolder() {
+    const q = encodeURIComponent(`name='${DRIVE_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    if (!res.ok) throw new Error(`Drive folder search HTTP ${res.status}`);
+    const data = await res.json();
+    if (data.files?.[0]?.id) return data.files[0].id;
+
+    const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        name: DRIVE_FOLDER_NAME,
+        mimeType: 'application/vnd.google-apps.folder'
+      })
+    });
+    if (!createRes.ok) throw new Error(`Drive folder create HTTP ${createRes.status}`);
+    const created = await createRes.json();
+    return created.id;
+  }
+
+  async function findDriveFile(folderId) {
+    const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and '${folderId}' in parents and trashed=false`);
     const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
@@ -184,8 +210,10 @@ const AB27DriveSync = (() => {
     return res.json();
   }
 
-  async function uploadDriveFile(payload, existingFileId = null) {
-    const metadata = { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
+  async function uploadDriveFile(payload, existingFileId = null, folderId = null) {
+    const metadata = existingFileId
+      ? { name: DRIVE_FILE_NAME, mimeType: 'application/json' }
+      : { name: DRIVE_FILE_NAME, mimeType: 'application/json', parents: [folderId] };
     const boundary = 'ab27_boundary_' + Date.now();
     const body = [
       `--${boundary}`,
@@ -219,7 +247,8 @@ const AB27DriveSync = (() => {
     if (!ensureToken()) return;
     setStatus('Sincronizzazione in corso...', 'info');
     try {
-      const existing = await findDriveFile();
+      const folderId = await ensureDriveFolder();
+      const existing = await findDriveFile(folderId);
       const local = buildPayload();
       let finalPayload = local;
       if (existing) {
@@ -227,10 +256,10 @@ const AB27DriveSync = (() => {
         finalPayload = mergePayloads(local, remote);
         applyPayload(finalPayload);
       }
-      await uploadDriveFile(finalPayload, existing?.id || null);
+      await uploadDriveFile(finalPayload, existing?.id || null, folderId);
       localStorage.setItem(AB27Storage.KEYS.LAST_SYNC, new Date().toISOString());
       updateLastSyncUI();
-      setStatus('✓ Sincronizzazione (Unisci) completata su Google Drive.', 'success');
+      setStatus(`✓ Sincronizzazione completata in Drive/${DRIVE_FOLDER_NAME}.`, 'success');
     } catch (err) {
       setStatus(`Errore sincronizzazione: ${err.message}`, 'error');
     }
@@ -240,11 +269,12 @@ const AB27DriveSync = (() => {
     if (!ensureToken()) return;
     setStatus('Caricamento su Google Drive...', 'info');
     try {
-      const existing = await findDriveFile();
-      await uploadDriveFile(buildPayload(), existing?.id || null);
+      const folderId = await ensureDriveFolder();
+      const existing = await findDriveFile(folderId);
+      await uploadDriveFile(buildPayload(), existing?.id || null, folderId);
       localStorage.setItem(AB27Storage.KEYS.LAST_SYNC, new Date().toISOString());
       updateLastSyncUI();
-      setStatus('✓ Backup caricato su Google Drive.', 'success');
+      setStatus(`✓ Backup caricato in Drive/${DRIVE_FOLDER_NAME}.`, 'success');
     } catch (err) {
       setStatus(`Errore caricamento: ${err.message}`, 'error');
     }
@@ -254,16 +284,17 @@ const AB27DriveSync = (() => {
     if (!ensureToken()) return;
     setStatus('Scaricamento da Google Drive...', 'info');
     try {
-      const existing = await findDriveFile();
+      const folderId = await ensureDriveFolder();
+      const existing = await findDriveFile(folderId);
       if (!existing) {
-        setStatus('Nessun file di backup trovato su Google Drive.', 'error');
+        setStatus(`Nessun file trovato nella cartella Drive/${DRIVE_FOLDER_NAME}.`, 'error');
         return;
       }
       const remote = await downloadDriveFile(existing.id);
       applyPayload(remote);
       localStorage.setItem(AB27Storage.KEYS.LAST_SYNC, new Date().toISOString());
       updateLastSyncUI();
-      setStatus('✓ Note e sottolineature ripristinate da Google Drive.', 'success');
+      setStatus(`✓ Note e sottolineature ripristinate da Drive/${DRIVE_FOLDER_NAME}.`, 'success');
     } catch (err) {
       setStatus(`Errore scaricamento: ${err.message}`, 'error');
     }
