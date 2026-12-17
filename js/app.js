@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.3.1';
+  const APP_VERSION = '1.3.2';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -461,9 +461,7 @@
       loadNoteIntoEditor(currentBook, currentChapter, activeVerse);
     }
 
-    if (!isMobilePhone()) {
-      updateCommentaryForVerse(currentBook, currentChapter, activeVerse);
-    }
+    updateCommentaryForVerse(currentBook, currentChapter, activeVerse);
   }
 
   // --- UNDERLINING (STESSE CARATTERISTICHE DI ABIBLE26) ---
@@ -1009,7 +1007,7 @@
     const bar = document.getElementById('selection-bar');
     if (!bar) return;
     bar.style.display = 'flex';
-    const barWidth = isMobilePhone() ? 140 : 340;
+    const barWidth = isMobilePhone() ? 310 : 340;
     const left = Math.min(window.innerWidth - barWidth - 12, Math.max(12, x - barWidth / 2));
 
     let top;
@@ -1239,6 +1237,7 @@
       const text = savedSelectionRange?.toString().trim() || window.getSelection()?.toString().trim();
       hideSelectionActions();
       if (text) {
+        if (isMobilePhone()) openMobileNotesDrawer();
         document.querySelector('.study-tab-btn[data-tab="dictionary"]')?.click();
         searchOnlineDictionary(text);
       }
@@ -1249,6 +1248,7 @@
       const text = savedSelectionRange?.toString().trim() || window.getSelection()?.toString().trim();
       hideSelectionActions();
       if (text) {
+        if (isMobilePhone()) openMobileNotesDrawer();
         document.querySelector('.study-tab-btn[data-tab="bibdict"]')?.click();
         searchBiblicalDictionary(text);
       }

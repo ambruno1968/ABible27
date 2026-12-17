@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ABible27 v1.3.1</title>
+  <title>ABible27 v1.3.2</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <meta name="theme-color" content="#0f172a">
@@ -610,21 +610,21 @@
 
       aside#study-panel {
         position: fixed;
-        left: 0;
+        top: 50px;
+        bottom: 52px;
         right: 0;
-        bottom: 0;
-        width: 100%;
-        max-width: 100%;
-        height: 74dvh;
+        width: min(92vw, 380px);
+        max-width: 92vw;
+        height: auto;
         z-index: 45;
-        border-left: none;
-        border-top: 2px solid var(--accent);
-        border-radius: 14px 14px 0 0;
-        transform: translateY(105%);
+        border-left: 1px solid var(--border);
+        border-top: none;
+        border-radius: 0;
+        transform: translateX(105%);
         transition: transform 0.22s ease;
       }
       aside#study-panel.mobile-open {
-        transform: translateY(0);
+        transform: translateX(0);
       }
 
       #reader {
@@ -712,14 +712,34 @@
     <!-- RIGHT PARALLEL WINDOW: LE MIE NOTE (always visible on Tablet; drawer on Phone) -->
     <aside id="study-panel">
       <div class="study-tabs">
-        <button type="button" class="study-tab-btn active" data-tab="notes">📝 Le mie note</button>
-        <button type="button" class="study-tab-btn tablet-only" data-tab="dictionary">🌐 Dizionario</button>
-        <button type="button" class="study-tab-btn tablet-only" data-tab="bibdict">📚 Diz. Biblico</button>
-        <button type="button" class="study-tab-btn tablet-only" data-tab="commentary">📖 Commentario</button>
-        <button type="button" id="btn-close-mobile-notes" class="btn-icon-sm mobile-only" style="padding:0.5rem 0.9rem;font-size:1rem;">✕</button>
+        <button type="button" class="study-tab-btn" data-tab="commentary">📖 Commentario</button>
+        <button type="button" class="study-tab-btn" data-tab="bibdict">📚 Diz. Biblico</button>
+        <button type="button" class="study-tab-btn active" data-tab="notes">📝 Note</button>
+        <button type="button" class="study-tab-btn" data-tab="dictionary">🌐 Dizionario</button>
+        <button type="button" id="btn-close-mobile-notes" class="btn-icon-sm mobile-only" style="padding:0.5rem 0.7rem;font-size:1rem;">✕</button>
       </div>
 
-      <!-- TAB 1: LE MIE NOTE -->
+      <!-- TAB 1: COMMENTARIO MATTHEW HENRY / SOSTITUTO -->
+      <div class="study-tab-pane" id="tab-commentary">
+        <div class="commentary-header-box">
+          <strong id="commentary-ref" style="color:var(--accent);font-size:0.92rem;">Genesi 1:1</strong>
+          <span style="font-size:0.75rem;color:var(--text-muted);">Commentario attivo per il verso selezionato</span>
+        </div>
+        <div id="commentary-body">Seleziona un verso per leggere il commentario.</div>
+      </div>
+
+      <!-- TAB 2: DIZIONARIO BIBLICO (ENCICLOPEDIA BIBLICA) -->
+      <div class="study-tab-pane" id="tab-bibdict">
+        <div class="dict-search-row">
+          <input type="text" id="bibdict-search-input" placeholder="Cerca termine biblico (es. Aaronne, Patto)...">
+          <button type="button" id="btn-bibdict-search" class="btn-primary">Cerca</button>
+        </div>
+        <div id="bibdict-results">
+          <div class="empty-state">Cerca un termine biblico oppure seleziona una parola nel testo e premi "📚 Diz. Biblico".</div>
+        </div>
+      </div>
+
+      <!-- TAB 3: LE MIE NOTE -->
       <div class="study-tab-pane active" id="tab-notes">
         <div class="note-hook-bar">
           <span>Agganciata a: <span id="note-target-ref">Genesi 1:1</span></span>
@@ -752,35 +772,15 @@
         <div id="notes-list" style="display:flex;flex-direction:column;gap:0.45rem;overflow-y:auto;"></div>
       </div>
 
-      <!-- TAB 2: DIZIONARIO ONLINE (SOLO TABLET/DESKTOP) -->
-      <div class="study-tab-pane tablet-only" id="tab-dictionary">
+      <!-- TAB 4: DIZIONARIO ONLINE -->
+      <div class="study-tab-pane" id="tab-dictionary">
         <div class="dict-search-row">
           <input type="text" id="dict-search-input" placeholder="Cerca parola o frase online...">
           <button type="button" id="btn-dict-search" class="btn-primary">Cerca</button>
         </div>
         <div id="dict-results">
-          <div class="empty-state">Cerca una parola o frase, oppure seleziona del testo nella Bibbia e premi "Dizionario".</div>
+          <div class="empty-state">Cerca una parola o frase, oppure seleziona del testo nella Bibbia e premi "🌐 Dizionario".</div>
         </div>
-      </div>
-
-      <!-- TAB 2B: DIZIONARIO BIBLICO (ENCICLOPEDIA BIBLICA, SOLO TABLET/DESKTOP) -->
-      <div class="study-tab-pane tablet-only" id="tab-bibdict">
-        <div class="dict-search-row">
-          <input type="text" id="bibdict-search-input" placeholder="Cerca termine biblico (es. Aaronne, Patto)...">
-          <button type="button" id="btn-bibdict-search" class="btn-primary">Cerca</button>
-        </div>
-        <div id="bibdict-results">
-          <div class="empty-state">Cerca un termine biblico oppure seleziona una parola nel testo e premi "📚 Diz. Biblico".</div>
-        </div>
-      </div>
-
-      <!-- TAB 3: COMMENTARIO MATTHEW HENRY / SOSTITUTO (SOLO TABLET/DESKTOP) -->
-      <div class="study-tab-pane tablet-only" id="tab-commentary">
-        <div class="commentary-header-box">
-          <strong id="commentary-ref" style="color:var(--accent);font-size:0.92rem;">Genesi 1:1</strong>
-          <span style="font-size:0.75rem;color:var(--text-muted);">Commentario attivo per il verso selezionato</span>
-        </div>
-        <div id="commentary-body">Seleziona un verso per leggere il commentario.</div>
       </div>
     </aside>
   </div>
@@ -798,8 +798,8 @@
   <!-- FLOATING SELECTION BAR (SOTTOLINEATURA + DIZIONARIO + DIZ. BIBLICO) -->
   <div id="selection-bar">
     <button type="button" id="btn-sel-underline" class="btn-primary" style="padding:0.3rem 0.65rem;font-size:0.78rem;">🎨 Sottolinea</button>
-    <button type="button" id="btn-sel-dict" class="btn-secondary tablet-only" style="padding:0.3rem 0.65rem;font-size:0.78rem;">🌐 Dizionario</button>
-    <button type="button" id="btn-sel-bibdict" class="btn-secondary tablet-only" style="padding:0.3rem 0.65rem;font-size:0.78rem;">📚 Diz. Biblico</button>
+    <button type="button" id="btn-sel-bibdict" class="btn-secondary" style="padding:0.3rem 0.65rem;font-size:0.78rem;">📚 Diz. Biblico</button>
+    <button type="button" id="btn-sel-dict" class="btn-secondary" style="padding:0.3rem 0.65rem;font-size:0.78rem;">🌐 Dizionario</button>
   </div>
 
   <!-- GOOGLE DRIVE CLOUD SYNC MODAL -->
@@ -860,7 +860,7 @@
       </div>
 
       <div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.85rem;">
-        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.3.1</span></div>
+        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.3.2</span></div>
         <div style="margin-top:0.4rem;font-size:0.95rem;">Creatore: <strong>BAM68</strong></div>
         <div style="margin-top:0.35rem;font-size:0.8rem;color:var(--text-muted);">
           Versioni incluse: NR 2006, Nuova Diodati, Riveduta 2020.<br>
