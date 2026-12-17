@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.2.6';
+  const APP_VERSION = '1.2.7';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -151,9 +151,21 @@
   }
 
   function registerServiceWorker() {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
+    if (!('serviceWorker' in navigator)) return;
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+      reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          reg.update().catch(() => {});
+        }
+      });
+    }).catch(() => {});
   }
 
   async function loadAvailableVersions() {

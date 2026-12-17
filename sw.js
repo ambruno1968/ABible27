@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abible27-v10';
+const CACHE_NAME = 'abible27-v11';
 const APP_SHELL = [
   './',
   './index.html',
@@ -52,9 +52,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for app shell
+  // Network-first (no HTTP cache) for app shell so PWA updates apply immediately
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((response) => {
         if (response.ok) {
           const copy = response.clone();
