@@ -1,0 +1,530 @@
+[
+  {
+    "id": 1,
+    "code66": 1,
+    "name": "Genesi",
+    "abbreviation": "Ge",
+    "testament": "AT",
+    "chapters": 50
+  },
+  {
+    "id": 2,
+    "code66": 2,
+    "name": "Esodo",
+    "abbreviation": "Es",
+    "testament": "AT",
+    "chapters": 40
+  },
+  {
+    "id": 3,
+    "code66": 3,
+    "name": "Levitico",
+    "abbreviation": "Le",
+    "testament": "AT",
+    "chapters": 27
+  },
+  {
+    "id": 4,
+    "code66": 4,
+    "name": "Numeri",
+    "abbreviation": "Nu",
+    "testament": "AT",
+    "chapters": 36
+  },
+  {
+    "id": 5,
+    "code66": 5,
+    "name": "Deuteronomio",
+    "abbreviation": "De",
+    "testament": "AT",
+    "chapters": 34
+  },
+  {
+    "id": 6,
+    "code66": 6,
+    "name": "Giosuè",
+    "abbreviation": "Gs",
+    "testament": "AT",
+    "chapters": 24
+  },
+  {
+    "id": 7,
+    "code66": 7,
+    "name": "Giudici",
+    "abbreviation": "Gdc",
+    "testament": "AT",
+    "chapters": 21
+  },
+  {
+    "id": 8,
+    "code66": 8,
+    "name": "Rut",
+    "abbreviation": "Rt",
+    "testament": "AT",
+    "chapters": 4
+  },
+  {
+    "id": 9,
+    "code66": 9,
+    "name": "1 Samuele",
+    "abbreviation": "1S",
+    "testament": "AT",
+    "chapters": 31
+  },
+  {
+    "id": 10,
+    "code66": 10,
+    "name": "2 Samuele",
+    "abbreviation": "2S",
+    "testament": "AT",
+    "chapters": 24
+  },
+  {
+    "id": 11,
+    "code66": 11,
+    "name": "1 Re",
+    "abbreviation": "1R",
+    "testament": "AT",
+    "chapters": 22
+  },
+  {
+    "id": 12,
+    "code66": 12,
+    "name": "2 Re",
+    "abbreviation": "2R",
+    "testament": "AT",
+    "chapters": 25
+  },
+  {
+    "id": 13,
+    "code66": 13,
+    "name": "1 Cronache",
+    "abbreviation": "1Cr",
+    "testament": "AT",
+    "chapters": 29
+  },
+  {
+    "id": 14,
+    "code66": 14,
+    "name": "2 Cronache",
+    "abbreviation": "2Cr",
+    "testament": "AT",
+    "chapters": 36
+  },
+  {
+    "id": 15,
+    "code66": 15,
+    "name": "Esdra",
+    "abbreviation": "Esd",
+    "testament": "AT",
+    "chapters": 10
+  },
+  {
+    "id": 16,
+    "code66": 16,
+    "name": "Neemia",
+    "abbreviation": "Ne",
+    "testament": "AT",
+    "chapters": 13
+  },
+  {
+    "id": 19,
+    "code66": 17,
+    "name": "Ester",
+    "abbreviation": "Est",
+    "testament": "AT",
+    "chapters": 10
+  },
+  {
+    "id": 22,
+    "code66": 18,
+    "name": "Giobbe",
+    "abbreviation": "Gb",
+    "testament": "AT",
+    "chapters": 42
+  },
+  {
+    "id": 23,
+    "code66": 19,
+    "name": "Salmi",
+    "abbreviation": "Sal",
+    "testament": "AT",
+    "chapters": 150
+  },
+  {
+    "id": 24,
+    "code66": 20,
+    "name": "Proverbi",
+    "abbreviation": "Pr",
+    "testament": "AT",
+    "chapters": 31
+  },
+  {
+    "id": 25,
+    "code66": 21,
+    "name": "Ecclesiaste",
+    "abbreviation": "Ec",
+    "testament": "AT",
+    "chapters": 12
+  },
+  {
+    "id": 26,
+    "code66": 22,
+    "name": "Cantico dei Cantici",
+    "abbreviation": "Ct",
+    "testament": "AT",
+    "chapters": 8
+  },
+  {
+    "id": 29,
+    "code66": 23,
+    "name": "Isaia",
+    "abbreviation": "Is",
+    "testament": "AT",
+    "chapters": 66
+  },
+  {
+    "id": 30,
+    "code66": 24,
+    "name": "Geremia",
+    "abbreviation": "Ger",
+    "testament": "AT",
+    "chapters": 52
+  },
+  {
+    "id": 31,
+    "code66": 25,
+    "name": "Lamentazioni",
+    "abbreviation": "La",
+    "testament": "AT",
+    "chapters": 5
+  },
+  {
+    "id": 33,
+    "code66": 26,
+    "name": "Ezechiele",
+    "abbreviation": "Ez",
+    "testament": "AT",
+    "chapters": 48
+  },
+  {
+    "id": 34,
+    "code66": 27,
+    "name": "Daniele",
+    "abbreviation": "Da",
+    "testament": "AT",
+    "chapters": 12
+  },
+  {
+    "id": 35,
+    "code66": 28,
+    "name": "Osea",
+    "abbreviation": "Os",
+    "testament": "AT",
+    "chapters": 14
+  },
+  {
+    "id": 36,
+    "code66": 29,
+    "name": "Gioele",
+    "abbreviation": "Gl",
+    "testament": "AT",
+    "chapters": 3
+  },
+  {
+    "id": 37,
+    "code66": 30,
+    "name": "Amos",
+    "abbreviation": "Am",
+    "testament": "AT",
+    "chapters": 9
+  },
+  {
+    "id": 38,
+    "code66": 31,
+    "name": "Abdia",
+    "abbreviation": "Ab",
+    "testament": "AT",
+    "chapters": 1
+  },
+  {
+    "id": 39,
+    "code66": 32,
+    "name": "Giona",
+    "abbreviation": "Gn",
+    "testament": "AT",
+    "chapters": 4
+  },
+  {
+    "id": 40,
+    "code66": 33,
+    "name": "Michea",
+    "abbreviation": "Mi",
+    "testament": "AT",
+    "chapters": 7
+  },
+  {
+    "id": 41,
+    "code66": 34,
+    "name": "Naum",
+    "abbreviation": "Na",
+    "testament": "AT",
+    "chapters": 3
+  },
+  {
+    "id": 42,
+    "code66": 35,
+    "name": "Abacuc",
+    "abbreviation": "Abc",
+    "testament": "AT",
+    "chapters": 3
+  },
+  {
+    "id": 43,
+    "code66": 36,
+    "name": "Sofonia",
+    "abbreviation": "So",
+    "testament": "AT",
+    "chapters": 3
+  },
+  {
+    "id": 44,
+    "code66": 37,
+    "name": "Aggeo",
+    "abbreviation": "Ag",
+    "testament": "AT",
+    "chapters": 2
+  },
+  {
+    "id": 45,
+    "code66": 38,
+    "name": "Zaccaria",
+    "abbreviation": "Za",
+    "testament": "AT",
+    "chapters": 14
+  },
+  {
+    "id": 46,
+    "code66": 39,
+    "name": "Malachia",
+    "abbreviation": "Ml",
+    "testament": "AT",
+    "chapters": 4
+  },
+  {
+    "id": 47,
+    "code66": 40,
+    "name": "Matteo",
+    "abbreviation": "Mt",
+    "testament": "NT",
+    "chapters": 28
+  },
+  {
+    "id": 48,
+    "code66": 41,
+    "name": "Marco",
+    "abbreviation": "Mc",
+    "testament": "NT",
+    "chapters": 16
+  },
+  {
+    "id": 49,
+    "code66": 42,
+    "name": "Luca",
+    "abbreviation": "Lu",
+    "testament": "NT",
+    "chapters": 24
+  },
+  {
+    "id": 50,
+    "code66": 43,
+    "name": "Giovanni",
+    "abbreviation": "Gv",
+    "testament": "NT",
+    "chapters": 21
+  },
+  {
+    "id": 51,
+    "code66": 44,
+    "name": "Atti",
+    "abbreviation": "At",
+    "testament": "NT",
+    "chapters": 28
+  },
+  {
+    "id": 52,
+    "code66": 45,
+    "name": "Romani",
+    "abbreviation": "Ro",
+    "testament": "NT",
+    "chapters": 16
+  },
+  {
+    "id": 53,
+    "code66": 46,
+    "name": "1 Corinzi",
+    "abbreviation": "1Co",
+    "testament": "NT",
+    "chapters": 16
+  },
+  {
+    "id": 54,
+    "code66": 47,
+    "name": "2 Corinzi",
+    "abbreviation": "2Co",
+    "testament": "NT",
+    "chapters": 13
+  },
+  {
+    "id": 55,
+    "code66": 48,
+    "name": "Galati",
+    "abbreviation": "Ga",
+    "testament": "NT",
+    "chapters": 6
+  },
+  {
+    "id": 56,
+    "code66": 49,
+    "name": "Efesini",
+    "abbreviation": "Ef",
+    "testament": "NT",
+    "chapters": 6
+  },
+  {
+    "id": 57,
+    "code66": 50,
+    "name": "Filippesi",
+    "abbreviation": "Fil",
+    "testament": "NT",
+    "chapters": 4
+  },
+  {
+    "id": 58,
+    "code66": 51,
+    "name": "Colossesi",
+    "abbreviation": "Col",
+    "testament": "NT",
+    "chapters": 4
+  },
+  {
+    "id": 59,
+    "code66": 52,
+    "name": "1 Tessalonicesi",
+    "abbreviation": "1Ts",
+    "testament": "NT",
+    "chapters": 5
+  },
+  {
+    "id": 60,
+    "code66": 53,
+    "name": "2 Tessalonicesi",
+    "abbreviation": "2Ts",
+    "testament": "NT",
+    "chapters": 3
+  },
+  {
+    "id": 61,
+    "code66": 54,
+    "name": "1 Timoteo",
+    "abbreviation": "1Tm",
+    "testament": "NT",
+    "chapters": 6
+  },
+  {
+    "id": 62,
+    "code66": 55,
+    "name": "2 Timoteo",
+    "abbreviation": "2Tm",
+    "testament": "NT",
+    "chapters": 4
+  },
+  {
+    "id": 63,
+    "code66": 56,
+    "name": "Tito",
+    "abbreviation": "Tt",
+    "testament": "NT",
+    "chapters": 3
+  },
+  {
+    "id": 64,
+    "code66": 57,
+    "name": "Filemone",
+    "abbreviation": "Fm",
+    "testament": "NT",
+    "chapters": 1
+  },
+  {
+    "id": 65,
+    "code66": 58,
+    "name": "Ebrei",
+    "abbreviation": "Eb",
+    "testament": "NT",
+    "chapters": 13
+  },
+  {
+    "id": 66,
+    "code66": 59,
+    "name": "Giacomo",
+    "abbreviation": "Gc",
+    "testament": "NT",
+    "chapters": 5
+  },
+  {
+    "id": 67,
+    "code66": 60,
+    "name": "1 Pietro",
+    "abbreviation": "1P",
+    "testament": "NT",
+    "chapters": 5
+  },
+  {
+    "id": 68,
+    "code66": 61,
+    "name": "2 Pietro",
+    "abbreviation": "2P",
+    "testament": "NT",
+    "chapters": 3
+  },
+  {
+    "id": 69,
+    "code66": 62,
+    "name": "1 Giovanni",
+    "abbreviation": "1Gv",
+    "testament": "NT",
+    "chapters": 5
+  },
+  {
+    "id": 70,
+    "code66": 63,
+    "name": "2 Giovanni",
+    "abbreviation": "2Gv",
+    "testament": "NT",
+    "chapters": 1
+  },
+  {
+    "id": 71,
+    "code66": 64,
+    "name": "3 Giovanni",
+    "abbreviation": "3Gv",
+    "testament": "NT",
+    "chapters": 1
+  },
+  {
+    "id": 72,
+    "code66": 65,
+    "name": "Giuda",
+    "abbreviation": "Gd",
+    "testament": "NT",
+    "chapters": 1
+  },
+  {
+    "id": 73,
+    "code66": 66,
+    "name": "Apocalisse",
+    "abbreviation": "Ap",
+    "testament": "NT",
+    "chapters": 22
+  }
+]

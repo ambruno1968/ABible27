@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ABible27 — Studio Biblico</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-elevated: #273449;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --border: #334155;
+      --highlight-color: #fde047;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --reader-font-size: 1.12rem;
+    }
+
+    [data-theme="light"] {
+      --bg-primary: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-elevated: #f1f5f9;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --border: #cbd5e1;
+      --highlight-color: #ca8a04;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-main);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* TOP BAR */
+    header.topbar {
+      height: 54px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 0.75rem;
+      gap: 0.5rem;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .topbar-group {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 1rem;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    select, input[type="text"], textarea {
+      background: var(--bg-primary);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.4rem 0.55rem;
+      font-size: 0.88rem;
+      font-family: inherit;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-size: 0.85rem;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+      padding: 0.45rem 0.85rem;
+    }
+    .btn-primary:hover { background: var(--accent-hover); color: #fff; }
+
+    .btn-secondary {
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      border-color: var(--border);
+      padding: 0.4rem 0.7rem;
+    }
+    .btn-secondary:hover { border-color: var(--accent); }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--danger);
+      border-color: var(--danger);
+      padding: 0.4rem 0.75rem;
+    }
+
+    .btn-icon-sm {
+      background: transparent;
+      color: var(--text-muted);
+      padding: 0.2rem 0.45rem;
+      font-size: 0.8rem;
+    }
+
+    /* MAIN WORKSPACE (CHROMEOS TABLET / DESKTOP 3-COLUMN) */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* LEFT SIDEBAR */
+    aside#sidebar {
+      width: 270px;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 0.85rem;
+      gap: 1rem;
+      flex-shrink: 0;
+      transition: margin-left 0.2s ease;
+    }
+
+    aside#sidebar.collapsed {
+      margin-left: -270px;
+    }
+
+    .side-section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      padding-bottom: 0.85rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .side-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .search-item, .bookmark-item {
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.45rem 0.6rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .search-item:hover, .bookmark-item:hover { border-color: var(--accent); }
+    .bookmark-item { display: flex; justify-content: space-between; align-items: center; }
+
+    /* CENTER BIBLE READER */
+    main#reader-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: var(--bg-primary);
+    }
+
+    .reader-subheader {
+      padding: 0.6rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-primary);
+    }
+
+    .reader-subheader h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    #version-tag {
+      font-size: 0.78rem;
+      color: var(--accent);
+      background: var(--bg-surface);
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    #reader {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem 1.5rem 2.5rem;
+      font-size: var(--reader-font-size);
+      line-height: 1.72;
+    }
+
+    .verse {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.35rem;
+      padding: 0.28rem 0.5rem;
+      border-radius: 6px;
+      border-left: 3px solid transparent;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .verse.active-verse {
+      border-left-color: var(--accent);
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    /* Simbolo nota ad inizio verso (nessuna evidenziazione sul testo) */
+    .verse-note-badge {
+      width: 1.35rem;
+      height: 1.35rem;
+      flex-shrink: 0;
+      background: transparent;
+      border: none;
+      padding: 0;
+      margin-top: 0.22rem;
+      font-size: 0.9rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+    }
+    .verse-note-badge.has-user-note {
+      opacity: 1;
+    }
+    .verse:hover .verse-note-badge:not(.has-user-note) {
+      opacity: 0.35;
+    }
+    .verse:hover .verse-note-badge:not(.has-user-note)::after {
+      content: '＋';
+      color: var(--text-muted);
+      font-size: 0.75rem;
+    }
+
+    .verse-number {
+      font-size: 0.78em;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 1.5rem;
+      text-align: right;
+      user-select: none;
+      margin-top: 0.15rem;
+      flex-shrink: 0;
+    }
+
+    .verse-text {
+      flex: 1;
+    }
+
+    /* STESSE CARATTERISTICHE DI ABIBLE26 PER LA SOTTOLINEATURA */
+    .highlighted {
+      background-color: transparent;
+      text-decoration: underline 3px solid var(--highlight-color);
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+
+    .bottom-nav {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 1.75rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+
+    /* RIGHT PARALLEL STUDY PANEL ("LE MIE NOTE" + DIZIONARIO + COMMENTARIO) */
+    aside#study-panel {
+      width: 380px;
+      max-width: 45vw;
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .study-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-elevated);
+    }
+
+    .study-tab-btn {
+      flex: 1;
+      background: transparent;
+      color: var(--text-muted);
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 0.7rem 0.5rem;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+
+    .study-tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: var(--bg-surface);
+    }
+
+    .study-tab-pane {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+      padding: 0.85rem;
+      gap: 0.75rem;
+      overflow-y: auto;
+    }
+
+    .study-tab-pane.active {
+      display: flex;
+    }
+
+    .note-hook-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.45rem 0.65rem;
+      font-size: 0.82rem;
+    }
+
+    #note-target-ref {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    #my-note-textarea {
+      width: 100%;
+      min-height: 150px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .note-actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .notes-scope-bar {
+      display: flex;
+      gap: 0.4rem;
+      margin-top: 0.25rem;
+    }
+
+    .notes-scope-btn {
+      flex: 1;
+      background: var(--bg-primary);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 0.35rem;
+      font-size: 0.78rem;
+    }
+    .notes-scope-btn.active {
+      color: var(--accent);
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    .note-card {
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.55rem 0.7rem;
+      cursor: pointer;
+    }
+    .note-card:hover { border-color: var(--accent); }
+    .note-card-ref { font-size: 0.78rem; font-weight: 700; color: var(--accent); margin-bottom: 0.2rem; }
+    .note-card-preview {
+      font-size: 0.84rem;
+      color: var(--text-main);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      white-space: pre-wrap;
+    }
+
+    /* DICTIONARY & COMMENTARY */
+    .dict-search-row {
+      display: flex;
+      gap: 0.4rem;
+    }
+    .dict-search-row input { flex: 1; min-width: 0; }
+
+    .dict-links-bar {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .dict-ext-link {
+      font-size: 0.8rem;
+      color: var(--accent);
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      padding: 0.3rem 0.6rem;
+      border-radius: 6px;
+      text-decoration: none;
+    }
+    .dict-card {
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem;
+      margin-top: 0.5rem;
+    }
+    .dict-card-title { font-weight: 700; font-size: 0.9rem; margin-bottom: 0.3rem; }
+    .dict-card-title a { color: var(--accent); text-decoration: none; }
+    .dict-card-body { font-size: 0.84rem; line-height: 1.5; color: var(--text-main); white-space: pre-line; }
+
+    .commentary-header-box {
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.55rem 0.7rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+    #commentary-body {
+      font-size: 0.9rem;
+      line-height: 1.65;
+      white-space: pre-line;
+      color: var(--text-main);
+    }
+
+    /* FLOATING SELECTION ACTION BAR */
+    #selection-bar {
+      position: fixed;
+      display: none;
+      gap: 0.35rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+      padding: 0.3rem 0.5rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      z-index: 60;
+    }
+
+    /* MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .sync-status {
+      display: none;
+      padding: 0.55rem 0.7rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+    }
+    .sync-status.success { background: rgba(34, 197, 94, 0.15); border: 1px solid var(--success); color: var(--success); }
+    .sync-status.error { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--danger); color: var(--danger); }
+    .sync-status.info { background: rgba(56, 189, 248, 0.15); border: 1px solid var(--accent); color: var(--accent); }
+
+    .empty-state, .empty-note-list {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      text-align: center;
+      padding: 1rem 0.5rem;
+    }
+
+    .mobile-only { display: none !important; }
+    #mobile-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 35;
+    }
+    #mobile-backdrop.visible { display: block; }
+
+    /* ANDROID PHONE (< 768px): SOLO LETTURA BIBBIA E NOTE */
+    @media (max-width: 767px) {
+      .tablet-only { display: none !important; }
+      .mobile-only { display: inline-flex !important; }
+
+      aside#sidebar {
+        position: fixed;
+        top: 54px;
+        bottom: 0;
+        left: 0;
+        z-index: 40;
+        margin-left: 0;
+        transform: translateX(-105%);
+        transition: transform 0.2s ease;
+      }
+      aside#sidebar.mobile-open {
+        transform: translateX(0);
+      }
+
+      aside#study-panel {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        max-width: 100%;
+        height: 72dvh;
+        z-index: 45;
+        border-left: none;
+        border-top: 2px solid var(--accent);
+        border-radius: 14px 14px 0 0;
+        transform: translateY(105%);
+        transition: transform 0.22s ease;
+      }
+      aside#study-panel.mobile-open {
+        transform: translateY(0);
+      }
+
+      #reader {
+        padding: 0.75rem 0.85rem 2rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-group">
+      <button type="button" id="btn-toggle-sidebar" class="btn-secondary" title="Menu">☰</button>
+      <span class="brand-title">ABible27</span>
+      <select id="book-select" aria-label="Libro"></select>
+      <select id="chapter-select" aria-label="Capitolo"></select>
+      <button type="button" id="btn-prev-chap" class="btn-secondary tablet-only" title="Capitolo precedente">◄</button>
+      <button type="button" id="btn-next-chap" class="btn-secondary tablet-only" title="Capitolo successivo">►</button>
+    </div>
+
+    <div class="topbar-group">
+      <select id="version-select" class="tablet-only" aria-label="Versione Bibbia"></select>
+      <button type="button" id="btn-font-dec" class="btn-secondary tablet-only" title="Riduci testo">A-</button>
+      <button type="button" id="btn-font-inc" class="btn-secondary tablet-only" title="Ingrandisci testo">A+</button>
+      <button type="button" id="btn-theme" class="btn-secondary" title="Cambia tema">☀️</button>
+      <button type="button" id="btn-open-sync" class="btn-secondary" title="Cloud Google Drive">☁️ Cloud</button>
+      <button type="button" id="btn-mobile-notes" class="btn-primary mobile-only">📝 Note</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- LEFT SIDEBAR -->
+    <aside id="sidebar">
+      <div class="side-section mobile-only">
+        <span class="side-title">Versione Bibbia</span>
+        <select id="mobile-version-select" aria-label="Versione Bibbia Mobile"></select>
+      </div>
+
+      <div class="side-section">
+        <span class="side-title">Cerca nella Bibbia</span>
+        <input type="text" id="bible-search-input" placeholder="Parola o frase...">
+        <div id="bible-search-results" style="display:flex;flex-direction:column;gap:0.35rem;max-height:200px;overflow-y:auto;"></div>
+      </div>
+
+      <div class="side-section">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="side-title">Segnalibri</span>
+          <button type="button" id="btn-add-bookmark" class="btn-secondary" style="padding:0.2rem 0.5rem;font-size:0.75rem;">+ Segna</button>
+        </div>
+        <div id="bookmarks-list" style="display:flex;flex-direction:column;gap:0.35rem;"></div>
+      </div>
+
+      <div class="side-section">
+        <span class="side-title">Versioni Bibbia</span>
+        <button type="button" id="btn-import-version" class="btn-secondary">📥 Importa Versione (JSON)</button>
+        <input type="file" id="import-version-file" accept=".json" style="display:none;">
+      </div>
+
+      <div class="side-section tablet-only">
+        <span class="side-title">Commentario</span>
+        <div id="commentary-source-label" style="font-size:0.78rem;color:var(--text-muted);">Attivo: Matthew Henry (Default)</div>
+        <button type="button" id="btn-import-commentary" class="btn-secondary">📥 Importa Sostituto (JSON)</button>
+        <button type="button" id="btn-reset-commentary" class="btn-danger" style="display:none;">↺ Ripristina Matthew Henry</button>
+        <input type="file" id="import-commentary-file" accept=".json" style="display:none;">
+      </div>
+    </aside>
+
+    <!-- CENTER BIBLE READER -->
+    <main id="reader-pane">
+      <div class="reader-subheader">
+        <h1 id="current-title">Genesi 1</h1>
+        <span id="version-tag">NR 1994</span>
+      </div>
+      <div id="reader"></div>
+    </main>
+
+    <!-- RIGHT PARALLEL WINDOW: LE MIE NOTE (always visible on Tablet; drawer on Phone) -->
+    <aside id="study-panel">
+      <div class="study-tabs">
+        <button type="button" class="study-tab-btn active" data-tab="notes">📝 Le mie note</button>
+        <button type="button" class="study-tab-btn tablet-only" data-tab="dictionary">🌐 Dizionario</button>
+        <button type="button" class="study-tab-btn tablet-only" data-tab="commentary">📖 Commentario</button>
+        <button type="button" id="btn-close-mobile-notes" class="btn-icon-sm mobile-only" style="padding:0.5rem 0.9rem;font-size:1rem;">✕</button>
+      </div>
+
+      <!-- TAB 1: LE MIE NOTE -->
+      <div class="study-tab-pane active" id="tab-notes">
+        <div class="note-hook-bar">
+          <span>Agganciata a: <span id="note-target-ref">Genesi 1:1</span></span>
+          <label style="display:flex;align-items:center;gap:0.3rem;cursor:pointer;font-size:0.78rem;color:var(--text-muted);">
+            <input type="checkbox" id="chk-auto-hook" checked> Aggancio auto
+          </label>
+        </div>
+
+        <textarea id="my-note-textarea" placeholder="Scrivi qui la tua nota per questo verso..."></textarea>
+
+        <div class="note-actions-row">
+          <span id="note-save-status" style="font-size:0.76rem;color:var(--text-muted);">Nessuna nota</span>
+          <div style="display:flex;gap:0.4rem;">
+            <button type="button" id="btn-delete-note" class="btn-danger" style="display:none;font-size:0.78rem;">Elimina</button>
+            <button type="button" id="btn-save-note" class="btn-primary" style="font-size:0.78rem;">Salva Nota</button>
+          </div>
+        </div>
+
+        <div class="notes-scope-bar">
+          <button type="button" class="notes-scope-btn active" data-scope="chapter">Note del capitolo</button>
+          <button type="button" class="notes-scope-btn" data-scope="all">Tutte le note</button>
+        </div>
+
+        <div id="notes-list" style="display:flex;flex-direction:column;gap:0.45rem;overflow-y:auto;"></div>
+      </div>
+
+      <!-- TAB 2: DIZIONARIO ONLINE (SOLO TABLET/DESKTOP) -->
+      <div class="study-tab-pane tablet-only" id="tab-dictionary">
+        <div class="dict-search-row">
+          <input type="text" id="dict-search-input" placeholder="Cerca parola o frase online...">
+          <button type="button" id="btn-dict-search" class="btn-primary">Cerca</button>
+        </div>
+        <div id="dict-results">
+          <div class="empty-state">Cerca una parola o frase, oppure seleziona del testo nella Bibbia e premi "Dizionario".</div>
+        </div>
+      </div>
+
+      <!-- TAB 3: COMMENTARIO MATTHEW HENRY / SOSTITUTO (SOLO TABLET/DESKTOP) -->
+      <div class="study-tab-pane tablet-only" id="tab-commentary">
+        <div class="commentary-header-box">
+          <strong id="commentary-ref" style="color:var(--accent);font-size:0.92rem;">Genesi 1:1</strong>
+          <span style="font-size:0.75rem;color:var(--text-muted);">Commentario attivo per il verso selezionato</span>
+        </div>
+        <div id="commentary-body">Seleziona un verso per leggere il commentario.</div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="mobile-backdrop"></div>
+
+  <!-- FLOATING SELECTION BAR (SOTTOLINEATURA + DIZIONARIO) -->
+  <div id="selection-bar">
+    <button type="button" id="btn-sel-underline" class="btn-primary" style="padding:0.3rem 0.65rem;font-size:0.78rem;">🎨 Sottolinea</button>
+    <button type="button" id="btn-sel-dict" class="btn-secondary tablet-only" style="padding:0.3rem 0.65rem;font-size:0.78rem;">🌐 Dizionario</button>
+  </div>
+
+  <!-- GOOGLE DRIVE CLOUD SYNC MODAL -->
+  <div class="modal-backdrop" id="sync-modal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;font-size:1.1rem;">☁️ Cloud Google Drive — Le mie note</h3>
+        <button type="button" id="btn-close-sync" class="btn-secondary">✕</button>
+      </div>
+
+      <div id="sync-account-disconnected" style="display:flex;flex-direction:column;gap:0.55rem;">
+        <div style="font-size:0.82rem;color:var(--text-muted);">
+          Inserisci il Client ID Google OAuth quando disponibile per attivare la sincronizzazione automatica su Drive (<code>abible27_notes_sync.json</code>).
+        </div>
+        <input type="text" id="sync-client-id-input" placeholder="Client ID Google (es. 123...apps.googleusercontent.com)">
+        <button type="button" id="btn-google-login" class="btn-primary">Accedi con Google</button>
+      </div>
+
+      <div id="sync-account-connected" style="display:none;background:var(--bg-primary);padding:0.7rem;border-radius:8px;border:1px solid var(--border);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;">
+          <div style="display:flex;align-items:center;gap:0.6rem;">
+            <img id="sync-user-avatar" src="" alt="Avatar" style="width:36px;height:36px;border-radius:50%;display:none;">
+            <div>
+              <div id="sync-user-name" style="font-weight:700;font-size:0.9rem;">Utente Google</div>
+              <div id="sync-user-email" style="font-size:0.78rem;color:var(--text-muted);"></div>
+            </div>
+          </div>
+          <button type="button" id="btn-google-logout" class="btn-danger">Disconnetti</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:0.45rem;">
+        <button type="button" id="btn-sync-now" class="btn-primary">🔄 Sincronizza (Unisci)</button>
+        <button type="button" id="btn-sync-push" class="btn-secondary">📤 Carica su Drive</button>
+        <button type="button" id="btn-sync-pull" class="btn-secondary">📥 Scarica da Drive</button>
+        <div id="sync-last-time" style="font-size:0.75rem;color:var(--text-muted);text-align:center;">Ultima sincronizzazione: Mai</div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:0.65rem;display:flex;gap:0.5rem;">
+        <button type="button" id="btn-export-local" class="btn-secondary" style="flex:1;">💾 Esporta Backup JSON</button>
+        <button type="button" id="btn-import-local" class="btn-secondary" style="flex:1;">📂 Ripristina JSON</button>
+        <input type="file" id="sync-import-file-input" accept=".json" style="display:none;">
+      </div>
+
+      <div id="sync-status-msg" class="sync-status"></div>
+    </div>
+  </div>
+
+  <script src="js/storage.js"></script>
+  <script src="js/drive-sync.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
