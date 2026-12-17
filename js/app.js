@@ -145,18 +145,23 @@
 
   async function loadAvailableVersions() {
     let storedNames = await AB27Storage.listBibleVersions();
-    if (storedNames.length === 0) {
-      setReaderLoading('Caricamento testo biblico iniziale...');
+    if (!storedNames.includes('NR 2006')) {
+      setReaderLoading('Caricamento Nuova Riveduta 2006...');
       const res = await fetch('./data/default_bible.json');
       const raw = await res.json();
-      const { versionName, verses } = normalizeBibleRows(raw, 'NR 1994');
+      const { versionName, verses } = normalizeBibleRows(raw, 'NR 2006');
       await AB27Storage.saveBibleVersion(versionName, verses);
-      storedNames = [versionName];
+      // Remove legacy NR 1994 seed if it was auto-seeded before NR 2006
+      if (storedNames.includes('NR 1994') && storedNames.length === 1) {
+        await AB27Storage.deleteBibleVersion('NR 1994');
+      }
+      storedNames = await AB27Storage.listBibleVersions();
+      currentVersion = versionName;
     }
 
     availableVersions = storedNames;
     if (!currentVersion || !availableVersions.includes(currentVersion)) {
-      currentVersion = availableVersions[0];
+      currentVersion = availableVersions.includes('NR 2006') ? 'NR 2006' : availableVersions[0];
     }
     await switchVersion(currentVersion, false);
     renderVersionSelectors();
