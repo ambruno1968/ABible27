@@ -59,6 +59,22 @@ const AB27DriveSync = (() => {
         avatarEl.style.display = 'block';
       }
     }
+
+    const rawLabel = currentUser?.given_name || currentUser?.name || currentUser?.email?.split('@')[0] || 'Connesso';
+    const shortLabel = rawLabel.length > 16 ? `${rawLabel.slice(0, 15)}…` : rawLabel;
+    ['btn-open-sync', 'm-btn-sync'].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      if (isAuthed) {
+        btn.classList.add('cloud-connected');
+        btn.textContent = `🟢 ${shortLabel}`;
+        btn.title = currentUser?.email ? `Connesso: ${currentUser.email}` : 'Connesso a Google Drive';
+      } else {
+        btn.classList.remove('cloud-connected');
+        btn.textContent = '☁️ Cloud';
+        btn.title = 'Cloud Google Drive';
+      }
+    });
     updateLastSyncUI();
   }
 
@@ -73,9 +89,76 @@ const AB27DriveSync = (() => {
     } catch (_) {}
   }
 
-  function login() {
+  function saveSession() {
+    if (!accessToken) return;
+    AB27Storage.setJSON(AB27Storage.KEYS.GOOGLE_SESSION, {
+      accessToken,
+      tokenExpiresAt,
+      user: currentUser
+    });
+  }
+
+  function restoreSession() {
+    const saved = AB27Storage.getJSON(AB27Storage.KEYS.GOOGLE_SESSION, null);
+    if (!saved) return;
+    currentUser = saved.user || null;
+    if (saved.accessToken && saved.tokenExpiresAt && Date.now() < saved.tokenExpiresAt) {
+      accessToken = saved.accessToken;
+      tokenExpiresAt = saved.tokenExpiresAt;
+    } else if (saved.user) {
+      // Token expired: attempt silent refresh once GIS script finishes loading
+      scheduleSilentRefresh();
+    }
+  }
+
+  function scheduleSilentRefresh(retries = 10) {
+    if (window.google?.accounts?.oauth2) {
+      requestTokenSilent();
+      return;
+    }
+    if (retries > 0) {
+      setTimeout(() => scheduleSilentRefresh(retries - 1), 500);
+    }
+  }
+
+  function getClientId() {
     const input = document.getElementById('sync-client-id-input');
-    const clientId = (input?.value || '').trim() || localStorage.getItem(AB27Storage.KEYS.CLIENT_ID) || DEFAULT_CLIENT_ID;
+    return (input?.value || '').trim() || localStorage.getItem(AB27Storage.KEYS.CLIENT_ID) || DEFAULT_CLIENT_ID;
+  }
+
+  function initClient(clientId, onSuccess) {
+    tokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: SCOPES,
+      callback: async (resp) => {
+        if (resp.error) {
+          if (onSuccess) setStatus(`Errore accesso Google: ${resp.error}`, 'error');
+          return;
+        }
+        accessToken = resp.access_token;
+        tokenExpiresAt = Date.now() + ((resp.expires_in || 3600) - 60) * 1000;
+        await fetchUserInfo(accessToken);
+        saveSession();
+        refreshUI();
+        if (onSuccess) onSuccess();
+      }
+    });
+    return tokenClient;
+  }
+
+  function requestTokenSilent() {
+    if (!window.google?.accounts?.oauth2 || !currentUser) return;
+    const client = initClient(getClientId(), null);
+    try {
+      client.requestAccessToken({
+        prompt: '',
+        login_hint: currentUser.email || undefined
+      });
+    } catch (_) {}
+  }
+
+  function login() {
+    const clientId = getClientId();
     localStorage.setItem(AB27Storage.KEYS.CLIENT_ID, clientId);
 
     if (!window.google?.accounts?.oauth2) {
@@ -83,23 +166,11 @@ const AB27DriveSync = (() => {
       return;
     }
 
-    tokenClient = window.google.accounts.oauth2.initTokenClient({
-      client_id: clientId,
-      scope: SCOPES,
-      callback: async (resp) => {
-        if (resp.error) {
-          setStatus(`Errore accesso Google: ${resp.error}`, 'error');
-          return;
-        }
-        accessToken = resp.access_token;
-        tokenExpiresAt = Date.now() + ((resp.expires_in || 3600) - 60) * 1000;
-        await fetchUserInfo(accessToken);
-        refreshUI();
-        setStatus('✓ Account Google collegato! Ora puoi sincronizzare "Le mie note".', 'success');
-      }
+    initClient(clientId, () => {
+      setStatus('✓ Account Google collegato! Ora puoi sincronizzare "Le mie note".', 'success');
     });
 
-    tokenClient.requestAccessToken({ prompt: 'consent' });
+    tokenClient.requestAccessToken({ prompt: currentUser ? '' : 'consent' });
   }
 
   function logout() {
@@ -109,6 +180,7 @@ const AB27DriveSync = (() => {
     accessToken = null;
     tokenExpiresAt = 0;
     currentUser = null;
+    localStorage.removeItem(AB27Storage.KEYS.GOOGLE_SESSION);
     refreshUI();
     setStatus('Account Google disconnesso.', 'info');
   }
@@ -329,6 +401,7 @@ const AB27DriveSync = (() => {
 
   function init(onDataApplied) {
     onDataAppliedCallback = onDataApplied;
+    restoreSession();
     document.getElementById('btn-google-login')?.addEventListener('click', login);
     document.getElementById('btn-google-logout')?.addEventListener('click', logout);
     document.getElementById('btn-sync-now')?.addEventListener('click', syncMerge);

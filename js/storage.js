@@ -20,6 +20,7 @@ const AB27Storage = (() => {
     BOOKMARKS: 'ABible27_bookmarks',
     AUTO_HOOK: 'ABible27_autoHookNotes',
     CLIENT_ID: 'ABible27_google_clientId',
+    GOOGLE_SESSION: 'ABible27_google_session',
     LAST_SYNC: 'ABible27_last_sync_time'
   };
 
