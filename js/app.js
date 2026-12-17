@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.3.0';
+  const APP_VERSION = '1.3.1';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -123,35 +123,43 @@
     document.title = `ABible27 v${APP_VERSION}`;
     applyTheme(currentTheme);
     applyFontSize(currentFontSize);
-    registerServiceWorker();
-
-    // Load books.json
-    const booksRes = await fetch('./data/books.json');
-    books = await booksRes.json();
-    books.forEach((b) => {
-      bookByCode66.set(b.code66, b);
-      bookByName.set(b.name.toLowerCase(), b);
-      bookByName.set(b.abbreviation.toLowerCase(), b);
-    });
-
-    // Load custom commentary & biblical dictionary if any
-    customCommentary = await AB27Storage.getCustomCommentary();
-    updateCommentaryStatusUI();
-    customBibDict = await AB27Storage.getCustomBibDict();
-    updateBibDictStatusUI();
-
-    // Load Bible versions from IndexedDB or seed default_bible.json
-    await loadAvailableVersions();
-
-    // Setup UI listeners
     bindUIEvents();
     AB27DriveSync.init(onCloudDataApplied);
+    registerServiceWorker();
 
-    // Render initial state
-    populateBookSelector();
-    populateChapterSelector();
-    renderChapter(currentChapter);
-    renderBookmarks();
+    try {
+      // Load books.json
+      const booksRes = await fetch('./data/books.json');
+      books = await booksRes.json();
+      books.forEach((b) => {
+        bookByCode66.set(b.code66, b);
+        bookByName.set(b.name.toLowerCase(), b);
+        bookByName.set(b.abbreviation.toLowerCase(), b);
+      });
+
+      // Load custom commentary & biblical dictionary if any
+      try {
+        customCommentary = await AB27Storage.getCustomCommentary();
+      } catch (_) {}
+      updateCommentaryStatusUI();
+
+      try {
+        customBibDict = await AB27Storage.getCustomBibDict();
+      } catch (_) {}
+      updateBibDictStatusUI();
+
+      // Load Bible versions from IndexedDB or seed built-in versions
+      await loadAvailableVersions();
+
+      // Render initial state
+      populateBookSelector();
+      populateChapterSelector();
+      renderChapter(currentChapter);
+      renderBookmarks();
+    } catch (err) {
+      console.error('Errore inizializzazione ABible27:', err);
+      setReaderLoading(`Errore di avvio: ${escapeHtml(err.message)}. Prova a ricaricare la pagina (Ctrl+F5).`);
+    }
   }
 
   function registerServiceWorker() {

@@ -43,7 +43,17 @@ const AB27Storage = (() => {
           db.createObjectStore(STORE_BIBDICT, { keyPath: 'id' });
         }
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onversionchange = () => {
+          db.close();
+          dbPromise = null;
+        };
+        resolve(db);
+      };
+      req.onblocked = () => {
+        reject(new Error('Database bloccato da un\'altra scheda aperta. Chiudi le altre schede di ABible27 e ricarica.'));
+      };
       req.onerror = () => reject(req.error);
     });
     return dbPromise;
