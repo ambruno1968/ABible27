@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ABible27 v1.2.5</title>
+  <title>ABible27 v1.2.6</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <meta name="theme-color" content="#0f172a">
@@ -630,13 +630,6 @@
       #reader {
         padding: 0.75rem 0.85rem 1.5rem;
       }
-
-      #selection-bar {
-        top: auto !important;
-        bottom: 62px !important;
-        left: 50% !important;
-        transform: translateX(-50%);
-      }
     }
   </style>
 </head>
@@ -846,13 +839,24 @@
       </div>
 
       <div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.85rem;">
-        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.2.5</span></div>
+        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.2.6</span></div>
         <div style="margin-top:0.4rem;font-size:0.95rem;">Creatore: <strong>BAM68</strong></div>
         <div style="margin-top:0.35rem;font-size:0.8rem;color:var(--text-muted);">
           Versioni incluse: NR 2006, Nuova Diodati, Riveduta 2020.<br>
           Le note personali si legano automaticamente a tutte le versioni.
         </div>
       </div>
+
+      <details style="text-align:left;background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.75rem 0.85rem;font-size:0.81rem;line-height:1.5;">
+        <summary style="cursor:pointer;font-weight:700;color:var(--accent);">📘 Guida rapida all'utilizzo</summary>
+        <ul style="margin:0.55rem 0 0;padding-left:1.15rem;display:flex;flex-direction:column;gap:0.35rem;color:var(--text-main);">
+          <li><strong>📝 Le mie note:</strong> tocca un versetto (o il simbolo <code>📝</code> ad inizio verso) per scrivere una nota agganciata in automatico. Le note valgono su tutte le traduzioni e puoi cercarle con <code>🔍</code>.</li>
+          <li><strong>🎨 Sottolineatura:</strong> seleziona una parola o frase e premi <em>Sottolinea</em>; tocca una parte sottolineata per rimuoverla.</li>
+          <li><strong>🔖 Segnalibri &amp; Versioni:</strong> dal menu <code>☰</code> aggiungi segnalibri (rinominabili con <code>✏️</code>), cerca nel testo o importa nuove versioni JSON.</li>
+          <li><strong>☁️ Cloud Google Drive:</strong> accedi con Google per salvare e sincronizzare note, sottolineature e segnalibri nella cartella <code>Drive/ABible27</code>.</li>
+          <li><strong>🌐 Dizionario &amp; Commentario (Tablet/PC):</strong> usa i tab laterali per cercare parole/frasi online o leggere Matthew Henry (sostituibile con un JSON personale).</li>
+        </ul>
+      </details>
 
       <div style="display:flex;flex-direction:column;align-items:center;gap:0.5rem;">
         <div style="font-size:0.85rem;font-weight:600;">Inquadra il QR Code per scaricare / aprire la PWA</div>
