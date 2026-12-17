@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ABible27 v1.2.8</title>
+  <title>ABible27 v1.3.0</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <meta name="theme-color" content="#0f172a">
@@ -690,6 +690,14 @@
         <button type="button" id="btn-reset-commentary" class="btn-danger" style="display:none;">↺ Ripristina Matthew Henry</button>
         <input type="file" id="import-commentary-file" accept=".json" style="display:none;">
       </div>
+
+      <div class="side-section tablet-only">
+        <span class="side-title">Dizionario Biblico</span>
+        <div id="bibdict-source-label" style="font-size:0.78rem;color:var(--text-muted);">Attivo: Enciclopedia biblica (Default)</div>
+        <button type="button" id="btn-import-bibdict" class="btn-secondary">📥 Importa Sostituto (JSON)</button>
+        <button type="button" id="btn-reset-bibdict" class="btn-danger" style="display:none;">↺ Ripristina Enciclopedia</button>
+        <input type="file" id="import-bibdict-file" accept=".json" style="display:none;">
+      </div>
     </aside>
 
     <!-- CENTER BIBLE READER -->
@@ -706,6 +714,7 @@
       <div class="study-tabs">
         <button type="button" class="study-tab-btn active" data-tab="notes">📝 Le mie note</button>
         <button type="button" class="study-tab-btn tablet-only" data-tab="dictionary">🌐 Dizionario</button>
+        <button type="button" class="study-tab-btn tablet-only" data-tab="bibdict">📚 Diz. Biblico</button>
         <button type="button" class="study-tab-btn tablet-only" data-tab="commentary">📖 Commentario</button>
         <button type="button" id="btn-close-mobile-notes" class="btn-icon-sm mobile-only" style="padding:0.5rem 0.9rem;font-size:1rem;">✕</button>
       </div>
@@ -754,6 +763,17 @@
         </div>
       </div>
 
+      <!-- TAB 2B: DIZIONARIO BIBLICO (ENCICLOPEDIA BIBLICA, SOLO TABLET/DESKTOP) -->
+      <div class="study-tab-pane tablet-only" id="tab-bibdict">
+        <div class="dict-search-row">
+          <input type="text" id="bibdict-search-input" placeholder="Cerca termine biblico (es. Aaronne, Patto)...">
+          <button type="button" id="btn-bibdict-search" class="btn-primary">Cerca</button>
+        </div>
+        <div id="bibdict-results">
+          <div class="empty-state">Cerca un termine biblico oppure seleziona una parola nel testo e premi "📚 Diz. Biblico".</div>
+        </div>
+      </div>
+
       <!-- TAB 3: COMMENTARIO MATTHEW HENRY / SOSTITUTO (SOLO TABLET/DESKTOP) -->
       <div class="study-tab-pane tablet-only" id="tab-commentary">
         <div class="commentary-header-box">
@@ -775,10 +795,11 @@
     <button type="button" id="m-btn-credits" class="btn-secondary" title="Crediti & QR">ℹ️</button>
   </nav>
 
-  <!-- FLOATING SELECTION BAR (SOTTOLINEATURA + DIZIONARIO) -->
+  <!-- FLOATING SELECTION BAR (SOTTOLINEATURA + DIZIONARIO + DIZ. BIBLICO) -->
   <div id="selection-bar">
     <button type="button" id="btn-sel-underline" class="btn-primary" style="padding:0.3rem 0.65rem;font-size:0.78rem;">🎨 Sottolinea</button>
     <button type="button" id="btn-sel-dict" class="btn-secondary tablet-only" style="padding:0.3rem 0.65rem;font-size:0.78rem;">🌐 Dizionario</button>
+    <button type="button" id="btn-sel-bibdict" class="btn-secondary tablet-only" style="padding:0.3rem 0.65rem;font-size:0.78rem;">📚 Diz. Biblico</button>
   </div>
 
   <!-- GOOGLE DRIVE CLOUD SYNC MODAL -->
@@ -839,7 +860,7 @@
       </div>
 
       <div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.85rem;">
-        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.2.8</span></div>
+        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.3.0</span></div>
         <div style="margin-top:0.4rem;font-size:0.95rem;">Creatore: <strong>BAM68</strong></div>
         <div style="margin-top:0.35rem;font-size:0.8rem;color:var(--text-muted);">
           Versioni incluse: NR 2006, Nuova Diodati, Riveduta 2020.<br>

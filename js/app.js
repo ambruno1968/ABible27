@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.2.8';
+  const APP_VERSION = '1.3.0';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -34,6 +34,8 @@
 
   let commentaryCache = new Map(); // bookId -> entries[]
   let customCommentary = null;     // { name, entries }
+  let bibDictEntries = null;       // default Enciclopedia biblica entries[]
+  let customBibDict = null;        // { name, entries }
   let savedSelectionRange = null;
   let noteSaveTimer = null;
   let notesScope = 'chapter'; // 'chapter' | 'all'
@@ -132,9 +134,11 @@
       bookByName.set(b.abbreviation.toLowerCase(), b);
     });
 
-    // Load custom commentary if any
+    // Load custom commentary & biblical dictionary if any
     customCommentary = await AB27Storage.getCustomCommentary();
     updateCommentaryStatusUI();
+    customBibDict = await AB27Storage.getCustomBibDict();
+    updateBibDictStatusUI();
 
     // Load Bible versions from IndexedDB or seed default_bible.json
     await loadAvailableVersions();
@@ -783,6 +787,101 @@
     }
   }
 
+  // --- DIZIONARIO BIBLICO (ENCICLOPEDIA BIBLICA + SOSTITUTO) ---
+  function normalizeTermKey(str) {
+    return String(str || '')
+      .toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .trim();
+  }
+
+  async function ensureBibDictLoaded() {
+    if (customBibDict?.entries) return customBibDict.entries;
+    if (bibDictEntries) return bibDictEntries;
+    const res = await fetch('./data/biblical_dictionary.json');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    bibDictEntries = await res.json();
+    return bibDictEntries;
+  }
+
+  async function searchBiblicalDictionary(rawQuery) {
+    const query = (rawQuery || '').trim();
+    const resultsEl = document.getElementById('bibdict-results');
+    const inputEl = document.getElementById('bibdict-search-input');
+    if (inputEl && inputEl.value !== query) inputEl.value = query;
+    if (!resultsEl) return;
+
+    if (!query) {
+      resultsEl.innerHTML = '<div class="empty-state">Inserisci un termine biblico per cercare nell\'Enciclopedia biblica.</div>';
+      return;
+    }
+
+    resultsEl.innerHTML = '<div class="empty-state">Ricerca nel Dizionario Biblico...</div>';
+    try {
+      const entries = await ensureBibDictLoaded();
+      const qNorm = normalizeTermKey(query);
+
+      const exact = [];
+      const prefix = [];
+      const contains = [];
+
+      for (const e of entries) {
+        const term = String(e.term || e.title || '');
+        const content = String(e.content || e.text || '');
+        const tNorm = normalizeTermKey(term);
+        if (tNorm === qNorm) {
+          exact.push({ term, content });
+        } else if (tNorm.startsWith(qNorm)) {
+          prefix.push({ term, content });
+        } else if (tNorm.includes(qNorm) || normalizeTermKey(content).includes(qNorm)) {
+          contains.push({ term, content });
+        }
+      }
+
+      const matches = [...exact, ...prefix, ...contains].slice(0, 25);
+      if (matches.length === 0) {
+        resultsEl.innerHTML = `<div class="empty-state">Nessuna voce trovata per "${escapeHtml(query)}" nel Dizionario Biblico.</div>`;
+        return;
+      }
+
+      resultsEl.innerHTML = '';
+      matches.forEach((m) => {
+        const card = document.createElement('div');
+        card.className = 'dict-card';
+        const formattedContent = escapeHtml(m.content).replace(
+          /([A-Za-zÀ-ÿ0-9'-]+)\*/g,
+          '<a href="#" class="bibdict-xref" data-term="$1" style="color:var(--accent);text-decoration:underline;">$1</a>'
+        );
+        card.innerHTML = `
+          <div class="dict-card-title" style="color:var(--accent);">${escapeHtml(m.term)}</div>
+          <div class="dict-card-body">${formattedContent}</div>
+        `;
+        card.querySelectorAll('.bibdict-xref').forEach((a) => {
+          a.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            searchBiblicalDictionary(a.dataset.term);
+          });
+        });
+        resultsEl.appendChild(card);
+      });
+    } catch (err) {
+      resultsEl.innerHTML = `<div class="empty-state">Errore caricamento Dizionario Biblico: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function updateBibDictStatusUI() {
+    const label = document.getElementById('bibdict-source-label');
+    const resetBtn = document.getElementById('btn-reset-bibdict');
+    if (label) {
+      label.textContent = customBibDict
+        ? `Attivo: ${customBibDict.name}`
+        : 'Attivo: Enciclopedia biblica (Default)';
+    }
+    if (resetBtn) {
+      resetBtn.style.display = customBibDict ? 'inline-flex' : 'none';
+    }
+  }
+
   // --- BIBLE TEXT SEARCH ---
   function handleBibleSearch(query) {
     const container = document.getElementById('bible-search-results');
@@ -902,7 +1001,7 @@
     const bar = document.getElementById('selection-bar');
     if (!bar) return;
     bar.style.display = 'flex';
-    const barWidth = isMobilePhone() ? 140 : 230;
+    const barWidth = isMobilePhone() ? 140 : 340;
     const left = Math.min(window.innerWidth - barWidth - 12, Math.max(12, x - barWidth / 2));
 
     let top;
@@ -1127,6 +1226,7 @@
       e.preventDefault();
       applyHighlightToSelection();
     });
+    document.getElementById('btn-sel-dict')?.addEventListener('pointerdown', (e) => e.preventDefault());
     document.getElementById('btn-sel-dict')?.addEventListener('click', () => {
       const text = savedSelectionRange?.toString().trim() || window.getSelection()?.toString().trim();
       hideSelectionActions();
@@ -1136,12 +1236,61 @@
       }
     });
 
+    document.getElementById('btn-sel-bibdict')?.addEventListener('pointerdown', (e) => e.preventDefault());
+    document.getElementById('btn-sel-bibdict')?.addEventListener('click', () => {
+      const text = savedSelectionRange?.toString().trim() || window.getSelection()?.toString().trim();
+      hideSelectionActions();
+      if (text) {
+        document.querySelector('.study-tab-btn[data-tab="bibdict"]')?.click();
+        searchBiblicalDictionary(text);
+      }
+    });
+
     // Online Dictionary search
     document.getElementById('btn-dict-search')?.addEventListener('click', () => {
       searchOnlineDictionary(document.getElementById('dict-search-input')?.value);
     });
     document.getElementById('dict-search-input')?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') searchOnlineDictionary(e.target.value);
+    });
+
+    // Biblical Dictionary search & import
+    document.getElementById('btn-bibdict-search')?.addEventListener('click', () => {
+      searchBiblicalDictionary(document.getElementById('bibdict-search-input')?.value);
+    });
+    document.getElementById('bibdict-search-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') searchBiblicalDictionary(e.target.value);
+    });
+    document.getElementById('btn-import-bibdict')?.addEventListener('click', () => {
+      document.getElementById('import-bibdict-file')?.click();
+    });
+    document.getElementById('import-bibdict-file')?.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const readerFr = new FileReader();
+      readerFr.onload = async () => {
+        try {
+          const raw = JSON.parse(readerFr.result);
+          if (!Array.isArray(raw) || raw.length === 0) {
+            alert('Il dizionario biblico deve essere un array JSON non vuoto.');
+            return;
+          }
+          const name = file.name.replace(/\.json$/i, '');
+          await AB27Storage.saveCustomBibDict(name, raw);
+          customBibDict = { name, entries: raw };
+          updateBibDictStatusUI();
+          alert(`Dizionario Biblico "${name}" importato (${raw.length} voci).`);
+        } catch (err) {
+          alert(`Errore importazione dizionario biblico: ${err.message}`);
+        }
+      };
+      readerFr.readAsText(file);
+      e.target.value = '';
+    });
+    document.getElementById('btn-reset-bibdict')?.addEventListener('click', async () => {
+      await AB27Storage.clearCustomBibDict();
+      customBibDict = null;
+      updateBibDictStatusUI();
     });
 
     // Bible text search

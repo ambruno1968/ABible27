@@ -5,9 +5,10 @@
  */
 const AB27Storage = (() => {
   const DB_NAME = 'ABible27_IDB';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const STORE_VERSIONS = 'versions';
   const STORE_COMMENTARY = 'custom_commentary';
+  const STORE_BIBDICT = 'custom_bibdict';
 
   const KEYS = {
     THEME: 'ABible27_theme',
@@ -37,6 +38,9 @@ const AB27Storage = (() => {
         }
         if (!db.objectStoreNames.contains(STORE_COMMENTARY)) {
           db.createObjectStore(STORE_COMMENTARY, { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains(STORE_BIBDICT)) {
+          db.createObjectStore(STORE_BIBDICT, { keyPath: 'id' });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -120,6 +124,41 @@ const AB27Storage = (() => {
     });
   }
 
+  async function saveCustomBibDict(name, entries) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_BIBDICT, 'readwrite');
+      tx.objectStore(STORE_BIBDICT).put({
+        id: 'active',
+        name,
+        entries,
+        importedAt: new Date().toISOString()
+      });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function getCustomBibDict() {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_BIBDICT, 'readonly');
+      const req = tx.objectStore(STORE_BIBDICT).get('active');
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function clearCustomBibDict() {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_BIBDICT, 'readwrite');
+      tx.objectStore(STORE_BIBDICT).delete('active');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
   function getJSON(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
@@ -142,6 +181,9 @@ const AB27Storage = (() => {
     saveCustomCommentary,
     getCustomCommentary,
     clearCustomCommentary,
+    saveCustomBibDict,
+    getCustomBibDict,
+    clearCustomBibDict,
     getJSON,
     setJSON
   };
