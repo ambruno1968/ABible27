@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.2.4';
+  const APP_VERSION = '1.2.5';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -1064,33 +1064,47 @@
       renderNotesList();
     });
 
-    // Text selection -> Floating underline/dictionary bar
+    // Text selection -> Floating underline/dictionary bar (desktop + Android/ChromeOS touch)
     const reader = document.getElementById('reader');
-    reader?.addEventListener('mouseup', () => {
-      setTimeout(() => {
-        const sel = window.getSelection();
-        if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
-          savedSelectionRange = sel.getRangeAt(0).cloneRange();
+    let selChangeTimer = null;
+
+    function syncSelectionFromWindow() {
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed && sel.toString().trim().length > 0 && reader) {
+        const range = sel.getRangeAt(0);
+        const common = range.commonAncestorContainer;
+        const el = common.nodeType === 1 ? common : common.parentElement;
+        if (el && reader.contains(el) && el.closest('.verse-text')) {
+          savedSelectionRange = range.cloneRange();
           const rect = savedSelectionRange.getBoundingClientRect();
           showSelectionActions(rect.left + rect.width / 2, rect.top);
-        } else {
-          hideSelectionActions();
+          return;
         }
-      }, 10);
+      }
+      hideSelectionActions();
+    }
+
+    document.addEventListener('selectionchange', () => {
+      clearTimeout(selChangeTimer);
+      selChangeTimer = setTimeout(syncSelectionFromWindow, 60);
+    });
+
+    reader?.addEventListener('mouseup', () => {
+      setTimeout(syncSelectionFromWindow, 10);
     });
 
     reader?.addEventListener('touchend', () => {
-      setTimeout(() => {
-        const sel = window.getSelection();
-        if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
-          savedSelectionRange = sel.getRangeAt(0).cloneRange();
-          const rect = savedSelectionRange.getBoundingClientRect();
-          showSelectionActions(rect.left + rect.width / 2, rect.top);
-        }
-      }, 80);
+      setTimeout(syncSelectionFromWindow, 80);
     });
 
-    document.getElementById('btn-sel-underline')?.addEventListener('click', applyHighlightToSelection);
+    const underlineBtn = document.getElementById('btn-sel-underline');
+    underlineBtn?.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+    });
+    underlineBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      applyHighlightToSelection();
+    });
     document.getElementById('btn-sel-dict')?.addEventListener('click', () => {
       const text = savedSelectionRange?.toString().trim() || window.getSelection()?.toString().trim();
       hideSelectionActions();
