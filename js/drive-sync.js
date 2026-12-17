@@ -3,6 +3,7 @@
  * Syncs "Le mie note", underlines (highlights), and bookmarks to abible27_notes_sync.json
  */
 const AB27DriveSync = (() => {
+  const DEFAULT_CLIENT_ID = '1052220339016-73rfh5oqv1076um2h8lh4enlu1dfdihb.apps.googleusercontent.com';
   const DRIVE_FILE_NAME = 'abible27_notes_sync.json';
   const SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
 
@@ -33,7 +34,7 @@ const AB27DriveSync = (() => {
   }
 
   function refreshUI() {
-    const savedId = localStorage.getItem(AB27Storage.KEYS.CLIENT_ID) || '';
+    const savedId = localStorage.getItem(AB27Storage.KEYS.CLIENT_ID) || DEFAULT_CLIENT_ID;
     const input = document.getElementById('sync-client-id-input');
     if (input && !input.value) input.value = savedId;
 
@@ -73,11 +74,7 @@ const AB27DriveSync = (() => {
 
   function login() {
     const input = document.getElementById('sync-client-id-input');
-    const clientId = (input?.value || '').trim() || localStorage.getItem(AB27Storage.KEYS.CLIENT_ID) || '';
-    if (!clientId) {
-      setStatus('Inserisci il tuo Client ID Google OAuth per attivare la sincronizzazione.', 'error');
-      return;
-    }
+    const clientId = (input?.value || '').trim() || localStorage.getItem(AB27Storage.KEYS.CLIENT_ID) || DEFAULT_CLIENT_ID;
     localStorage.setItem(AB27Storage.KEYS.CLIENT_ID, clientId);
 
     if (!window.google?.accounts?.oauth2) {

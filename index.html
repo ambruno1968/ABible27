@@ -784,10 +784,13 @@
 
       <div id="sync-account-disconnected" style="display:flex;flex-direction:column;gap:0.55rem;">
         <div style="font-size:0.82rem;color:var(--text-muted);">
-          Inserisci il Client ID Google OAuth quando disponibile per attivare la sincronizzazione automatica su Drive (<code>abible27_notes_sync.json</code>).
+          Accedi con il tuo account Google per salvare e sincronizzare <strong>Le mie note</strong> su Google Drive (<code>abible27_notes_sync.json</code>).
         </div>
-        <input type="text" id="sync-client-id-input" placeholder="Client ID Google (es. 123...apps.googleusercontent.com)">
         <button type="button" id="btn-google-login" class="btn-primary">Accedi con Google</button>
+        <details style="font-size:0.76rem;color:var(--text-muted);">
+          <summary style="cursor:pointer;">Client ID OAuth configurato (avanzate)</summary>
+          <input type="text" id="sync-client-id-input" style="width:100%;margin-top:0.35rem;font-size:0.75rem;" placeholder="Client ID Google">
+        </details>
       </div>
 
       <div id="sync-account-connected" style="display:none;background:var(--bg-primary);padding:0.7rem;border-radius:8px;border:1px solid var(--border);">
@@ -829,7 +832,7 @@
       </div>
 
       <div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.85rem;">
-        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.2.0</span></div>
+        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.2.1</span></div>
         <div style="margin-top:0.4rem;font-size:0.95rem;">Creatore: <strong>BAM68</strong></div>
         <div style="margin-top:0.35rem;font-size:0.8rem;color:var(--text-muted);">
           Versioni incluse: NR 2006, Nuova Diodati, Riveduta 2020.<br>
