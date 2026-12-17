@@ -1,6 +1,6 @@
 {
   "short_name": "ABible27",
-  "name": "ABible27 — Studio Biblico PWA",
+  "name": "ABible27 v1.2.3",
   "description": "Applicazione Bibbia PWA ottimizzata per tablet ChromeOS e smartphone Android.",
   "start_url": "./index.html",
   "scope": "./",

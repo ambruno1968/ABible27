@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.2.2';
+  const APP_VERSION = '1.2.3';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -118,6 +118,7 @@
 
   // --- INITIALIZATION ---
   async function init() {
+    document.title = `ABible27 v${APP_VERSION}`;
     applyTheme(currentTheme);
     applyFontSize(currentFontSize);
     registerServiceWorker();
