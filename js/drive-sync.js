@@ -13,6 +13,8 @@ const AB27DriveSync = (() => {
   let tokenClient = null;
   let currentUser = null;
   let onDataAppliedCallback = null;
+  let silentRefreshTimer = null;
+  let silentRefreshPromise = null;
 
   function setStatus(msg, type = 'info') {
     const el = document.getElementById('sync-status-msg');
@@ -89,6 +91,25 @@ const AB27DriveSync = (() => {
     } catch (_) {}
   }
 
+  function clearProactiveRefresh() {
+    if (silentRefreshTimer) {
+      clearTimeout(silentRefreshTimer);
+      silentRefreshTimer = null;
+    }
+  }
+
+  function scheduleProactiveRefresh() {
+    clearProactiveRefresh();
+    if (!tokenExpiresAt || !currentUser) return;
+    // Refresh 3 minutes before expiry (min 15s delay)
+    const delay = Math.max(15000, tokenExpiresAt - Date.now() - 180000);
+    silentRefreshTimer = setTimeout(() => {
+      if (currentUser && navigator.onLine !== false) {
+        requestTokenSilentAsync();
+      }
+    }, delay);
+  }
+
   function saveSession() {
     if (!accessToken) return;
     AB27Storage.setJSON(AB27Storage.KEYS.GOOGLE_SESSION, {
@@ -105,15 +126,16 @@ const AB27DriveSync = (() => {
     if (saved.accessToken && saved.tokenExpiresAt && Date.now() < saved.tokenExpiresAt) {
       accessToken = saved.accessToken;
       tokenExpiresAt = saved.tokenExpiresAt;
+      scheduleProactiveRefresh();
     } else if (saved.user) {
       // Token expired: attempt silent refresh once GIS script finishes loading
       scheduleSilentRefresh();
     }
   }
 
-  function scheduleSilentRefresh(retries = 10) {
+  function scheduleSilentRefresh(retries = 20) {
     if (window.google?.accounts?.oauth2) {
-      requestTokenSilent();
+      requestTokenSilentAsync();
       return;
     }
     if (retries > 0) {
@@ -126,35 +148,62 @@ const AB27DriveSync = (() => {
     return (input?.value || '').trim() || localStorage.getItem(AB27Storage.KEYS.CLIENT_ID) || DEFAULT_CLIENT_ID;
   }
 
-  function initClient(clientId, onSuccess) {
+  function initClient(clientId, onSuccess, onError) {
     tokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope: SCOPES,
       callback: async (resp) => {
         if (resp.error) {
-          if (onSuccess) setStatus(`Errore accesso Google: ${resp.error}`, 'error');
+          if (onError) onError(resp.error);
+          else if (onSuccess) setStatus(`Errore accesso Google: ${resp.error}`, 'error');
           return;
         }
         accessToken = resp.access_token;
         tokenExpiresAt = Date.now() + ((resp.expires_in || 3600) - 60) * 1000;
         await fetchUserInfo(accessToken);
         saveSession();
+        scheduleProactiveRefresh();
         refreshUI();
         if (onSuccess) onSuccess();
+      },
+      error_callback: (err) => {
+        if (onError) onError(err?.type || err?.message || 'oauth_error');
       }
     });
     return tokenClient;
   }
 
-  function requestTokenSilent() {
-    if (!window.google?.accounts?.oauth2 || !currentUser) return;
-    const client = initClient(getClientId(), null);
-    try {
-      client.requestAccessToken({
-        prompt: '',
-        login_hint: currentUser.email || undefined
-      });
-    } catch (_) {}
+  function requestTokenSilentAsync() {
+    if (!window.google?.accounts?.oauth2 || !currentUser) return Promise.resolve(false);
+    if (silentRefreshPromise) return silentRefreshPromise;
+
+    silentRefreshPromise = new Promise((resolve) => {
+      let settled = false;
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        silentRefreshPromise = null;
+        resolve(ok);
+      };
+      const timeoutId = setTimeout(() => finish(false), 8000);
+
+      const client = initClient(
+        getClientId(),
+        () => finish(true),
+        () => finish(false)
+      );
+      try {
+        client.requestAccessToken({
+          prompt: '',
+          login_hint: currentUser.email || undefined
+        });
+      } catch (_) {
+        finish(false);
+      }
+    });
+
+    return silentRefreshPromise;
   }
 
   function login() {
@@ -170,10 +219,14 @@ const AB27DriveSync = (() => {
       setStatus('✓ Account Google collegato! Ora puoi sincronizzare "Le mie note".', 'success');
     });
 
-    tokenClient.requestAccessToken({ prompt: currentUser ? '' : 'consent' });
+    tokenClient.requestAccessToken({
+      prompt: currentUser ? '' : 'consent',
+      login_hint: currentUser?.email || undefined
+    });
   }
 
   function logout() {
+    clearProactiveRefresh();
     if (accessToken && window.google?.accounts?.oauth2) {
       window.google.accounts.oauth2.revoke(accessToken, () => {});
     }
@@ -185,12 +238,22 @@ const AB27DriveSync = (() => {
     setStatus('Account Google disconnesso.', 'info');
   }
 
-  function ensureToken() {
-    if (!accessToken || Date.now() >= tokenExpiresAt) {
-      setStatus('Accedi prima con il tuo account Google.', 'error');
+  async function ensureToken() {
+    if (accessToken && Date.now() < tokenExpiresAt - 15000) {
+      return true;
+    }
+    if (currentUser && window.google?.accounts?.oauth2) {
+      setStatus('Rinnovo sessione Google...', 'info');
+      const refreshed = await requestTokenSilentAsync();
+      if (refreshed && accessToken && Date.now() < tokenExpiresAt) {
+        return true;
+      }
+      refreshUI();
+      setStatus('Sessione Google scaduta. Clicca "Accedi con Google" per ricollegarti.', 'error');
       return false;
     }
-    return true;
+    setStatus('Accedi prima con il tuo account Google.', 'error');
+    return false;
   }
 
   function buildPayload() {
@@ -206,52 +269,40 @@ const AB27DriveSync = (() => {
 
   function applyPayload(data) {
     if (!data || typeof data !== 'object') return;
-    if (data.myNotes) AB27Storage.setJSON(AB27Storage.KEYS.MY_NOTES, data.myNotes);
-    if (data.highlights) AB27Storage.setJSON(AB27Storage.KEYS.HIGHLIGHTS, data.highlights);
-    if (Array.isArray(data.bookmarks)) AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, data.bookmarks);
+    AB27Storage.setJSON(AB27Storage.KEYS.MY_NOTES, (data.myNotes && typeof data.myNotes === 'object') ? data.myNotes : {});
+    AB27Storage.setJSON(AB27Storage.KEYS.HIGHLIGHTS, (data.highlights && typeof data.highlights === 'object') ? data.highlights : {});
+    AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, Array.isArray(data.bookmarks) ? data.bookmarks : []);
     if (onDataAppliedCallback) onDataAppliedCallback();
   }
 
-  function mergePayloads(local, remote) {
-    const mergedNotes = { ...(remote.myNotes || {}), ...(local.myNotes || {}) };
-    // Keep newer updatedAt if both exist
-    for (const key of Object.keys(remote.myNotes || {})) {
-      const rNote = remote.myNotes[key];
-      const lNote = local.myNotes?.[key];
-      if (lNote && rNote && new Date(rNote.updatedAt || 0) > new Date(lNote.updatedAt || 0)) {
-        mergedNotes[key] = rNote;
-      }
-    }
-
-    const mergedHighlights = { ...(remote.highlights || {}), ...(local.highlights || {}) };
-    const bookmarkMap = new Map();
-    for (const b of [...(remote.bookmarks || []), ...(local.bookmarks || [])]) {
-      bookmarkMap.set(`${b.book}|${b.chapter}|${b.verse}`, b);
-    }
-
-    return {
-      app: 'ABible27',
-      schemaVersion: 1,
-      updatedAt: new Date().toISOString(),
-      myNotes: mergedNotes,
-      highlights: mergedHighlights,
-      bookmarks: Array.from(bookmarkMap.values())
+  async function driveFetch(url, options = {}, retryOn401 = true) {
+    const headers = {
+      ...(options.headers || {}),
+      Authorization: `Bearer ${accessToken}`
     };
+    const res = await fetch(url, { ...options, headers });
+    if (res.status === 401 && retryOn401 && currentUser && window.google?.accounts?.oauth2) {
+      accessToken = null;
+      tokenExpiresAt = 0;
+      const refreshed = await requestTokenSilentAsync();
+      if (refreshed && accessToken) {
+        return driveFetch(url, options, false);
+      }
+      refreshUI();
+    }
+    return res;
   }
 
   async function ensureDriveFolder() {
     const q = encodeURIComponent(`name='${DRIVE_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-    const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
-      headers: { Authorization: `Bearer ${accessToken}` }
-    });
+    const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`);
     if (!res.ok) throw new Error(`Drive folder search HTTP ${res.status}`);
     const data = await res.json();
     if (data.files?.[0]?.id) return data.files[0].id;
 
-    const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+    const createRes = await driveFetch('https://www.googleapis.com/drive/v3/files', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
@@ -266,18 +317,14 @@ const AB27DriveSync = (() => {
 
   async function findDriveFile(folderId) {
     const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and '${folderId}' in parents and trashed=false`);
-    const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
-      headers: { Authorization: `Bearer ${accessToken}` }
-    });
+    const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`);
     if (!res.ok) throw new Error(`Drive search HTTP ${res.status}`);
     const data = await res.json();
     return data.files?.[0] || null;
   }
 
   async function downloadDriveFile(fileId) {
-    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
-      headers: { Authorization: `Bearer ${accessToken}` }
-    });
+    const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
     if (!res.ok) throw new Error(`Drive download HTTP ${res.status}`);
     return res.json();
   }
@@ -303,10 +350,9 @@ const AB27DriveSync = (() => {
       ? `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart`
       : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
 
-    const res = await fetch(url, {
+    const res = await driveFetch(url, {
       method: existingFileId ? 'PATCH' : 'POST',
       headers: {
-        Authorization: `Bearer ${accessToken}`,
         'Content-Type': `multipart/related; boundary=${boundary}`
       },
       body
@@ -315,30 +361,31 @@ const AB27DriveSync = (() => {
     return res.json();
   }
 
-  async function syncMerge() {
-    if (!ensureToken()) return;
-    setStatus('Sincronizzazione in corso...', 'info');
+  async function syncCloudPriority() {
+    if (!(await ensureToken())) return;
+    setStatus('Sincronizzazione dal Cloud (priorità Cloud)...', 'info');
     try {
       const folderId = await ensureDriveFolder();
       const existing = await findDriveFile(folderId);
-      const local = buildPayload();
-      let finalPayload = local;
       if (existing) {
         const remote = await downloadDriveFile(existing.id);
-        finalPayload = mergePayloads(local, remote);
-        applyPayload(finalPayload);
+        applyPayload(remote);
+        localStorage.setItem(AB27Storage.KEYS.LAST_SYNC, new Date().toISOString());
+        updateLastSyncUI();
+        setStatus(`✓ Sincronizzato dal Cloud (priorità Cloud) in Drive/${DRIVE_FOLDER_NAME}.`, 'success');
+      } else {
+        await uploadDriveFile(buildPayload(), null, folderId);
+        localStorage.setItem(AB27Storage.KEYS.LAST_SYNC, new Date().toISOString());
+        updateLastSyncUI();
+        setStatus(`✓ Nessun file sul Cloud: backup iniziale caricato in Drive/${DRIVE_FOLDER_NAME}.`, 'success');
       }
-      await uploadDriveFile(finalPayload, existing?.id || null, folderId);
-      localStorage.setItem(AB27Storage.KEYS.LAST_SYNC, new Date().toISOString());
-      updateLastSyncUI();
-      setStatus(`✓ Sincronizzazione completata in Drive/${DRIVE_FOLDER_NAME}.`, 'success');
     } catch (err) {
       setStatus(`Errore sincronizzazione: ${err.message}`, 'error');
     }
   }
 
   async function pushToDrive() {
-    if (!ensureToken()) return;
+    if (!(await ensureToken())) return;
     setStatus('Caricamento su Google Drive...', 'info');
     try {
       const folderId = await ensureDriveFolder();
@@ -353,7 +400,7 @@ const AB27DriveSync = (() => {
   }
 
   async function pullFromDrive() {
-    if (!ensureToken()) return;
+    if (!(await ensureToken())) return;
     setStatus('Scaricamento da Google Drive...', 'info');
     try {
       const folderId = await ensureDriveFolder();
@@ -366,7 +413,7 @@ const AB27DriveSync = (() => {
       applyPayload(remote);
       localStorage.setItem(AB27Storage.KEYS.LAST_SYNC, new Date().toISOString());
       updateLastSyncUI();
-      setStatus(`✓ Note e sottolineature ripristinate da Drive/${DRIVE_FOLDER_NAME}.`, 'success');
+      setStatus(`✓ Note, sottolineature e segnalibri ripristinati da Drive/${DRIVE_FOLDER_NAME}.`, 'success');
     } catch (err) {
       setStatus(`Errore scaricamento: ${err.message}`, 'error');
     }
@@ -399,12 +446,19 @@ const AB27DriveSync = (() => {
     reader.readAsText(file);
   }
 
+  function handleResumeRefresh() {
+    if (!currentUser || navigator.onLine === false) return;
+    if (!accessToken || Date.now() >= tokenExpiresAt - 180000) {
+      scheduleSilentRefresh(10);
+    }
+  }
+
   function init(onDataApplied) {
     onDataAppliedCallback = onDataApplied;
     restoreSession();
     document.getElementById('btn-google-login')?.addEventListener('click', login);
     document.getElementById('btn-google-logout')?.addEventListener('click', logout);
-    document.getElementById('btn-sync-now')?.addEventListener('click', syncMerge);
+    document.getElementById('btn-sync-now')?.addEventListener('click', syncCloudPriority);
     document.getElementById('btn-sync-push')?.addEventListener('click', pushToDrive);
     document.getElementById('btn-sync-pull')?.addEventListener('click', pullFromDrive);
     document.getElementById('btn-export-local')?.addEventListener('click', exportLocalBackup);
@@ -414,6 +468,10 @@ const AB27DriveSync = (() => {
     document.getElementById('sync-import-file-input')?.addEventListener('change', (e) => {
       importLocalBackup(e.target.files[0]);
       e.target.value = '';
+    });
+    window.addEventListener('online', handleResumeRefresh);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') handleResumeRefresh();
     });
     refreshUI();
   }
