@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.3.5';
+  const APP_VERSION = '1.3.6';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -1012,18 +1012,26 @@
     const bar = document.getElementById('selection-bar');
     if (!bar) return;
     bar.style.display = 'flex';
-    const barWidth = isMobilePhone() ? 310 : 340;
-    const left = Math.min(window.innerWidth - barWidth - 12, Math.max(12, x - barWidth / 2));
 
-    let top;
     if (isMobilePhone()) {
-      // On Android, native Copy/Share bar sits above selection; place ours right below the selected text
-      const below = bottomY + 14;
-      top = (below + 48 < window.innerHeight - 56) ? below : Math.max(56, topY - 50);
-    } else {
-      top = (topY > 110) ? (topY - 48) : (bottomY + 12);
+      // Anchor above bottom mobile bar so it never overlaps native Android/iOS selection popups
+      bar.style.left = '50%';
+      bar.style.top = 'auto';
+      bar.style.bottom = '62px';
+      bar.style.transform = 'translateX(-50%)';
+      bar.style.maxWidth = 'calc(100vw - 16px)';
+      bar.style.justifyContent = 'center';
+      return;
     }
 
+    const barWidth = 340;
+    const left = Math.min(window.innerWidth - barWidth - 12, Math.max(12, x - barWidth / 2));
+    const top = (topY > 110) ? (topY - 48) : (bottomY + 12);
+
+    bar.style.bottom = 'auto';
+    bar.style.transform = 'none';
+    bar.style.maxWidth = '';
+    bar.style.justifyContent = '';
     bar.style.left = `${left}px`;
     bar.style.top = `${top}px`;
   }
@@ -1219,6 +1227,10 @@
     document.addEventListener('selectionchange', () => {
       clearTimeout(selChangeTimer);
       selChangeTimer = setTimeout(syncSelectionFromWindow, 60);
+    });
+
+    reader?.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
     });
 
     reader?.addEventListener('mouseup', () => {
