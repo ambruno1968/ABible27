@@ -19,6 +19,9 @@ const AB27DriveSync = (() => {
   let pendingPushTimer = null;
   let periodicSyncTimer = null;
   let startupSyncDone = false;
+  let cachedFolderId = null;
+  let cachedFileId = null;
+  let hasPendingLocalChanges = false;
 
   function setStatus(msg, type = 'info') {
     const el = document.getElementById('sync-status-msg');
@@ -236,12 +239,19 @@ const AB27DriveSync = (() => {
 
   function logout() {
     clearProactiveRefresh();
+    if (pendingPushTimer) {
+      clearTimeout(pendingPushTimer);
+      pendingPushTimer = null;
+    }
     if (accessToken && window.google?.accounts?.oauth2) {
       window.google.accounts.oauth2.revoke(accessToken, () => {});
     }
     accessToken = null;
     tokenExpiresAt = 0;
     currentUser = null;
+    cachedFolderId = null;
+    cachedFileId = null;
+    hasPendingLocalChanges = false;
     localStorage.removeItem(AB27Storage.KEYS.GOOGLE_SESSION);
     refreshUI();
     setStatus('Account Google disconnesso.', 'info');
@@ -281,6 +291,7 @@ const AB27DriveSync = (() => {
     AB27Storage.setJSON(AB27Storage.KEYS.MY_NOTES, (data.myNotes && typeof data.myNotes === 'object') ? data.myNotes : {});
     AB27Storage.setJSON(AB27Storage.KEYS.HIGHLIGHTS, (data.highlights && typeof data.highlights === 'object') ? data.highlights : {});
     AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, Array.isArray(data.bookmarks) ? data.bookmarks : []);
+    hasPendingLocalChanges = false;
     if (onDataAppliedCallback) onDataAppliedCallback();
   }
 
@@ -303,11 +314,15 @@ const AB27DriveSync = (() => {
   }
 
   async function ensureDriveFolder() {
+    if (cachedFolderId) return cachedFolderId;
     const q = encodeURIComponent(`name='${DRIVE_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
     const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`);
     if (!res.ok) throw new Error(`Drive folder search HTTP ${res.status}`);
     const data = await res.json();
-    if (data.files?.[0]?.id) return data.files[0].id;
+    if (data.files?.[0]?.id) {
+      cachedFolderId = data.files[0].id;
+      return cachedFolderId;
+    }
 
     const createRes = await driveFetch('https://www.googleapis.com/drive/v3/files', {
       method: 'POST',
@@ -321,7 +336,8 @@ const AB27DriveSync = (() => {
     });
     if (!createRes.ok) throw new Error(`Drive folder create HTTP ${createRes.status}`);
     const created = await createRes.json();
-    return created.id;
+    cachedFolderId = created.id;
+    return cachedFolderId;
   }
 
   async function findDriveFile(folderId) {
@@ -329,7 +345,9 @@ const AB27DriveSync = (() => {
     const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`);
     if (!res.ok) throw new Error(`Drive search HTTP ${res.status}`);
     const data = await res.json();
-    return data.files?.[0] || null;
+    const file = data.files?.[0] || null;
+    cachedFileId = file?.id || null;
+    return file;
   }
 
   async function downloadDriveFile(fileId) {
@@ -338,7 +356,7 @@ const AB27DriveSync = (() => {
     return res.json();
   }
 
-  async function uploadDriveFile(payload, existingFileId = null, folderId = null) {
+  async function uploadDriveFile(payload, existingFileId = null, folderId = null, { keepalive = false } = {}) {
     const metadata = existingFileId
       ? { name: DRIVE_FILE_NAME, mimeType: 'application/json' }
       : { name: DRIVE_FILE_NAME, mimeType: 'application/json', parents: [folderId] };
@@ -359,15 +377,19 @@ const AB27DriveSync = (() => {
       ? `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart`
       : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
 
+    const canKeepalive = keepalive && new Blob([body]).size < 60000;
     const res = await driveFetch(url, {
       method: existingFileId ? 'PATCH' : 'POST',
       headers: {
         'Content-Type': `multipart/related; boundary=${boundary}`
       },
-      body
+      body,
+      keepalive: canKeepalive
     });
     if (!res.ok) throw new Error(`Drive upload HTTP ${res.status}`);
-    return res.json();
+    const result = await res.json();
+    if (result?.id) cachedFileId = result.id;
+    return result;
   }
 
   async function syncCloudPriority({ silent = false } = {}) {
@@ -398,7 +420,7 @@ const AB27DriveSync = (() => {
     }
   }
 
-  async function pushToDrive({ silent = false } = {}) {
+  async function pushToDrive({ silent = false, keepalive = false } = {}) {
     if (syncInFlight) {
       if (silent) notifyLocalChange();
       return;
@@ -408,13 +430,16 @@ const AB27DriveSync = (() => {
     syncInFlight = true;
     if (!silent) setStatus('Caricamento su Google Drive...', 'info');
     try {
-      const folderId = await ensureDriveFolder();
-      const existing = await findDriveFile(folderId);
-      await uploadDriveFile(buildPayload(), existing?.id || null, folderId);
+      const folderId = cachedFolderId || (await ensureDriveFolder());
+      const fileId = cachedFileId || (await findDriveFile(folderId))?.id || null;
+      await uploadDriveFile(buildPayload(), fileId, folderId, { keepalive });
+      hasPendingLocalChanges = false;
       localStorage.setItem(AB27Storage.KEYS.LAST_SYNC, new Date().toISOString());
       updateLastSyncUI();
       setStatus(`✓ Backup caricato in Drive/${DRIVE_FOLDER_NAME}.`, 'success');
     } catch (err) {
+      cachedFolderId = null;
+      cachedFileId = null;
       setStatus(`Errore caricamento: ${err.message}`, 'error');
     } finally {
       syncInFlight = false;
@@ -446,12 +471,26 @@ const AB27DriveSync = (() => {
   }
 
   function notifyLocalChange() {
+    hasPendingLocalChanges = true;
     if (!currentUser) return;
     if (pendingPushTimer) clearTimeout(pendingPushTimer);
     pendingPushTimer = setTimeout(() => {
       pendingPushTimer = null;
       pushToDrive({ silent: true });
     }, 1500);
+  }
+
+  function flushFinalSync() {
+    if (!currentUser || !accessToken || Date.now() >= tokenExpiresAt || navigator.onLine === false) return;
+    if (pendingPushTimer) {
+      clearTimeout(pendingPushTimer);
+      pendingPushTimer = null;
+    }
+    if (hasPendingLocalChanges) {
+      pushToDrive({ silent: true, keepalive: true });
+    } else if (!syncInFlight) {
+      syncCloudPriority({ silent: true });
+    }
   }
 
   function exportLocalBackup() {
@@ -505,8 +544,14 @@ const AB27DriveSync = (() => {
       e.target.value = '';
     });
     window.addEventListener('online', handleResumeRefresh);
+    window.addEventListener('pagehide', flushFinalSync);
+    window.addEventListener('beforeunload', flushFinalSync);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') handleResumeRefresh();
+      if (document.visibilityState === 'hidden') {
+        flushFinalSync();
+      } else if (document.visibilityState === 'visible') {
+        handleResumeRefresh();
+      }
     });
     refreshUI();
 
