@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.3.3';
+  const APP_VERSION = '1.3.4';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -518,6 +518,7 @@
       if (Object.keys(highlights[key]).length === 0) delete highlights[key];
     }
     AB27Storage.setJSON(AB27Storage.KEYS.HIGHLIGHTS, highlights);
+    AB27DriveSync.notifyLocalChange();
   }
 
   // --- PARALLEL "LE MIE NOTE" WINDOW ---
@@ -561,6 +562,7 @@
     }
 
     AB27Storage.setJSON(AB27Storage.KEYS.MY_NOTES, myNotes);
+    AB27DriveSync.notifyLocalChange();
     updateVerseNoteBadge(book, chapter, verse, Boolean(text));
     renderNotesList();
 
@@ -928,6 +930,7 @@
         createdAt: new Date().toISOString()
       });
       AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, bookmarks);
+      AB27DriveSync.notifyLocalChange();
       renderBookmarks();
     }
   }
@@ -982,6 +985,7 @@
             delete b.label;
           }
           AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, bookmarks);
+          AB27DriveSync.notifyLocalChange();
           renderBookmarks();
         };
         input.addEventListener('keydown', (ev) => {
@@ -996,6 +1000,7 @@
       row.querySelector('.btn-remove-bookmark').onclick = () => {
         bookmarks.splice(idx, 1);
         AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, bookmarks);
+        AB27DriveSync.notifyLocalChange();
         renderBookmarks();
       };
       list.appendChild(row);

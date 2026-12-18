@@ -15,6 +15,10 @@ const AB27DriveSync = (() => {
   let onDataAppliedCallback = null;
   let silentRefreshTimer = null;
   let silentRefreshPromise = null;
+  let syncInFlight = false;
+  let pendingPushTimer = null;
+  let periodicSyncTimer = null;
+  let startupSyncDone = false;
 
   function setStatus(msg, type = 'info') {
     const el = document.getElementById('sync-status-msg');
@@ -135,7 +139,12 @@ const AB27DriveSync = (() => {
 
   function scheduleSilentRefresh(retries = 20) {
     if (window.google?.accounts?.oauth2) {
-      requestTokenSilentAsync();
+      requestTokenSilentAsync().then((ok) => {
+        if (ok && !startupSyncDone) {
+          startupSyncDone = true;
+          syncCloudPriority({ silent: true });
+        }
+      });
       return;
     }
     if (retries > 0) {
@@ -238,21 +247,21 @@ const AB27DriveSync = (() => {
     setStatus('Account Google disconnesso.', 'info');
   }
 
-  async function ensureToken() {
+  async function ensureToken(silent = false) {
     if (accessToken && Date.now() < tokenExpiresAt - 15000) {
       return true;
     }
     if (currentUser && window.google?.accounts?.oauth2) {
-      setStatus('Rinnovo sessione Google...', 'info');
+      if (!silent) setStatus('Rinnovo sessione Google...', 'info');
       const refreshed = await requestTokenSilentAsync();
       if (refreshed && accessToken && Date.now() < tokenExpiresAt) {
         return true;
       }
       refreshUI();
-      setStatus('Sessione Google scaduta. Clicca "Accedi con Google" per ricollegarti.', 'error');
+      if (!silent) setStatus('Sessione Google scaduta. Clicca "Accedi con Google" per ricollegarti.', 'error');
       return false;
     }
-    setStatus('Accedi prima con il tuo account Google.', 'error');
+    if (!silent) setStatus('Accedi prima con il tuo account Google.', 'error');
     return false;
   }
 
@@ -361,9 +370,12 @@ const AB27DriveSync = (() => {
     return res.json();
   }
 
-  async function syncCloudPriority() {
-    if (!(await ensureToken())) return;
-    setStatus('Sincronizzazione dal Cloud (priorità Cloud)...', 'info');
+  async function syncCloudPriority({ silent = false } = {}) {
+    if (syncInFlight) return;
+    if (silent && (!currentUser || navigator.onLine === false || pendingPushTimer)) return;
+    if (!(await ensureToken(silent))) return;
+    syncInFlight = true;
+    if (!silent) setStatus('Sincronizzazione dal Cloud (priorità Cloud)...', 'info');
     try {
       const folderId = await ensureDriveFolder();
       const existing = await findDriveFile(folderId);
@@ -381,12 +393,20 @@ const AB27DriveSync = (() => {
       }
     } catch (err) {
       setStatus(`Errore sincronizzazione: ${err.message}`, 'error');
+    } finally {
+      syncInFlight = false;
     }
   }
 
-  async function pushToDrive() {
-    if (!(await ensureToken())) return;
-    setStatus('Caricamento su Google Drive...', 'info');
+  async function pushToDrive({ silent = false } = {}) {
+    if (syncInFlight) {
+      if (silent) notifyLocalChange();
+      return;
+    }
+    if (silent && (!currentUser || navigator.onLine === false)) return;
+    if (!(await ensureToken(silent))) return;
+    syncInFlight = true;
+    if (!silent) setStatus('Caricamento su Google Drive...', 'info');
     try {
       const folderId = await ensureDriveFolder();
       const existing = await findDriveFile(folderId);
@@ -396,11 +416,15 @@ const AB27DriveSync = (() => {
       setStatus(`✓ Backup caricato in Drive/${DRIVE_FOLDER_NAME}.`, 'success');
     } catch (err) {
       setStatus(`Errore caricamento: ${err.message}`, 'error');
+    } finally {
+      syncInFlight = false;
     }
   }
 
   async function pullFromDrive() {
+    if (syncInFlight) return;
     if (!(await ensureToken())) return;
+    syncInFlight = true;
     setStatus('Scaricamento da Google Drive...', 'info');
     try {
       const folderId = await ensureDriveFolder();
@@ -416,7 +440,18 @@ const AB27DriveSync = (() => {
       setStatus(`✓ Note, sottolineature e segnalibri ripristinati da Drive/${DRIVE_FOLDER_NAME}.`, 'success');
     } catch (err) {
       setStatus(`Errore scaricamento: ${err.message}`, 'error');
+    } finally {
+      syncInFlight = false;
     }
+  }
+
+  function notifyLocalChange() {
+    if (!currentUser) return;
+    if (pendingPushTimer) clearTimeout(pendingPushTimer);
+    pendingPushTimer = setTimeout(() => {
+      pendingPushTimer = null;
+      pushToDrive({ silent: true });
+    }, 1500);
   }
 
   function exportLocalBackup() {
@@ -458,8 +493,8 @@ const AB27DriveSync = (() => {
     restoreSession();
     document.getElementById('btn-google-login')?.addEventListener('click', login);
     document.getElementById('btn-google-logout')?.addEventListener('click', logout);
-    document.getElementById('btn-sync-now')?.addEventListener('click', syncCloudPriority);
-    document.getElementById('btn-sync-push')?.addEventListener('click', pushToDrive);
+    document.getElementById('btn-sync-now')?.addEventListener('click', () => syncCloudPriority());
+    document.getElementById('btn-sync-push')?.addEventListener('click', () => pushToDrive());
     document.getElementById('btn-sync-pull')?.addEventListener('click', pullFromDrive);
     document.getElementById('btn-export-local')?.addEventListener('click', exportLocalBackup);
     document.getElementById('btn-import-local')?.addEventListener('click', () => {
@@ -474,7 +509,21 @@ const AB27DriveSync = (() => {
       if (document.visibilityState === 'visible') handleResumeRefresh();
     });
     refreshUI();
+
+    // Immediate startup sync if already connected
+    if (accessToken && Date.now() < tokenExpiresAt && navigator.onLine !== false) {
+      startupSyncDone = true;
+      syncCloudPriority({ silent: true });
+    }
+
+    // Periodic sync every 60 seconds
+    if (periodicSyncTimer) clearInterval(periodicSyncTimer);
+    periodicSyncTimer = setInterval(() => {
+      if (currentUser && document.visibilityState !== 'hidden' && navigator.onLine !== false && !pendingPushTimer) {
+        syncCloudPriority({ silent: true });
+      }
+    }, 60000);
   }
 
-  return { init, refreshUI };
+  return { init, refreshUI, notifyLocalChange };
 })();
