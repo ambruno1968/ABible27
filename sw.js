@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abible27-v31';
+const CACHE_NAME = 'abible27-v32';
 const APP_SHELL = [
   './',
   './index.html',
@@ -37,7 +37,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for static data files (Bible & Matthew Henry commentary chunks)
+  // Network-first for commentary chunks so updates always display immediately
+  if (url.pathname.includes('/data/commentary/')) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-cache' })
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Cache-first for static data files (Bible versions & dictionary)
   if (url.pathname.includes('/data/')) {
     event.respondWith(
       caches.match(event.request).then((cached) => {

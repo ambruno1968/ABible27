@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.4.2';
+  const APP_VERSION = '1.4.3';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -1517,7 +1517,7 @@
     } else {
       if (!commentaryCache.has(meta.id)) {
         try {
-          const res = await fetch(`./data/commentary/mh_${meta.id}.json`);
+          const res = await fetch(`./data/commentary/mh_${meta.id}.json?v=${APP_VERSION}`, { cache: 'no-cache' });
           if (res.ok) {
             commentaryCache.set(meta.id, await res.json());
           } else {
@@ -1543,7 +1543,13 @@
     const ev = entry.ev ?? entry.end_verse ?? sv;
     const rangeLabel = (sc === ec && sv === ev) ? `${sc}:${sv}` : `${sc}:${sv} – ${ec}:${ev}`;
     refEl.textContent = `${bookName} ${rangeLabel}`;
-    bodyEl.textContent = entry.c ?? entry.content ?? entry.text ?? '';
+    const rawText = String(entry.c ?? entry.content ?? entry.text ?? '');
+    bodyEl.textContent = rawText
+      .replace(/^\s*Times New Roman;\s*/i, '')
+      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '')
+      .replace(/#\d{12}-\d{12}/g, '')
+      .replace(/#(?=[1-3]?[A-Z][a-zàèéìòù])/g, '')
+      .trim();
   }
 
   function updateCommentaryStatusUI() {
