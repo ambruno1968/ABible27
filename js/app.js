@@ -80,6 +80,7 @@
   let highlightsSearchQuery = '';
   let symbolPickerTarget = null; // { book, chapter, verse }
   let symbolsFilterId = 'all';
+  let deferredInstallPrompt = null;
 
   // --- HELPERS ---
   const isMobilePhone = () => window.innerWidth < 768;
@@ -2334,6 +2335,37 @@
     document.getElementById('btn-close-credits')?.addEventListener('click', () => {
       document.getElementById('credits-modal')?.classList.remove('open');
     });
+
+    // PWA Auto-install prompt
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const installBtn = document.getElementById('btn-install-pwa');
+      if (installBtn) installBtn.style.display = 'inline-flex';
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      const installBtn = document.getElementById('btn-install-pwa');
+      if (installBtn) installBtn.style.display = 'none';
+    });
+    document.getElementById('btn-install-pwa')?.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      try {
+        await deferredInstallPrompt.userChoice;
+      } catch (_) {}
+      deferredInstallPrompt = null;
+      const installBtn = document.getElementById('btn-install-pwa');
+      if (installBtn) installBtn.style.display = 'none';
+    });
+  }
+
+  function getCleanPwaUrl() {
+    const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if (isLocal) return PUBLIC_PWA_URL;
+    let cleanPath = location.pathname.replace(/\/index\.html$/i, '/');
+    if (!cleanPath.endsWith('/')) cleanPath += '/';
+    return `${location.origin}${cleanPath}`;
   }
 
   function openCreditsModal() {
@@ -2342,8 +2374,7 @@
     const urlEl = document.getElementById('credits-download-url');
     const qrBox = document.getElementById('credits-qr-container');
 
-    const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-    const targetUrl = isLocal ? PUBLIC_PWA_URL : `${location.origin}${location.pathname}`;
+    const targetUrl = getCleanPwaUrl();
 
     if (verEl) verEl.textContent = `v${APP_VERSION}`;
     if (urlEl) {
@@ -2352,6 +2383,7 @@
     }
 
     if (qrBox) {
+      qrBox.innerHTML = '';
       if (typeof window.qrcode === 'function') {
         const qr = window.qrcode(0, 'M');
         qr.addData(targetUrl);
