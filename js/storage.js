@@ -20,6 +20,7 @@ const AB27Storage = (() => {
     HIGHLIGHTS: 'ABible27_highlights',
     BOOKMARKS: 'ABible27_bookmarks',
     VERSE_SYMBOLS: 'ABible27_verseSymbols',
+    SYMBOL_LABELS: 'ABible27_symbolLabels',
     AUTO_HOOK: 'ABible27_autoHookNotes',
     CLIENT_ID: 'ABible27_google_clientId',
     GOOGLE_SESSION: 'ABible27_google_session',

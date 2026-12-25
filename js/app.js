@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.4.0';
+  const APP_VERSION = '1.4.1';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -66,6 +66,7 @@
   let highlights = AB27Storage.getJSON(AB27Storage.KEYS.HIGHLIGHTS, {});
   let bookmarks = AB27Storage.getJSON(AB27Storage.KEYS.BOOKMARKS, []);
   let verseSymbols = AB27Storage.getJSON(AB27Storage.KEYS.VERSE_SYMBOLS, {});
+  let symbolLabels = AB27Storage.getJSON(AB27Storage.KEYS.SYMBOL_LABELS, {});
 
   let commentaryCache = new Map(); // bookId -> entries[]
   let customCommentary = null;     // { name, entries }
@@ -427,29 +428,19 @@
 
       const verseNotes = getNotesForVerse(currentBook, currentChapter, v.verse);
 
-      // Symbol at the start of the verse (NO text highlighting for notes)
+      // Symbol at the start of the verse (visible only when verse has notes; 0px otherwise)
       const badge = document.createElement('button');
       badge.type = 'button';
       applyVerseNoteBadgeState(badge, verseNotes.length);
       badge.addEventListener('click', (e) => {
         e.stopPropagation();
+        hideVerseQuickBar();
         setActiveVerse(v.verse, true);
         if (isMobilePhone()) {
           openMobileNotesDrawer();
         } else {
           document.getElementById('my-note-editor')?.focus();
         }
-      });
-
-      const symTrigger = document.createElement('button');
-      symTrigger.type = 'button';
-      symTrigger.className = 'verse-symbol-trigger';
-      symTrigger.textContent = '✝';
-      symTrigger.title = 'Inserisci / gestisci simbolo religioso';
-      symTrigger.addEventListener('click', (e) => {
-        e.stopPropagation();
-        setActiveVerse(v.verse);
-        openSymbolPicker(currentBook, currentChapter, v.verse);
       });
 
       const numSpan = document.createElement('span');
@@ -475,7 +466,6 @@
       }
 
       vDiv.appendChild(badge);
-      vDiv.appendChild(symTrigger);
       vDiv.appendChild(numSpan);
       vDiv.appendChild(textSpan);
 
@@ -491,6 +481,10 @@
           return;
         }
         setActiveVerse(v.verse);
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed || !sel.toString().trim()) {
+          showVerseQuickBar(v.verse, e.clientX, e.clientY);
+        }
       });
 
       reader.appendChild(vDiv);
@@ -733,6 +727,32 @@
   }
 
   // --- RELIGIOUS SYMBOLS (30 SIMBOLI + RAGGRUPPAMENTO IN POPUP) ---
+  function getSymbolLabel(sym) {
+    if (!sym) return '';
+    const custom = symbolLabels?.[sym.id];
+    return (typeof custom === 'string' && custom.trim()) ? custom.trim() : sym.label;
+  }
+
+  function promptRenameSymbol(sym) {
+    if (!sym) return false;
+    const currentLabel = getSymbolLabel(sym);
+    const input = prompt(
+      `Modifica nome per ${sym.char} (lascia vuoto per ripristinare "${sym.label}"):`,
+      currentLabel
+    );
+    if (input === null) return false;
+    const next = input.trim();
+    if (!next || next === sym.label) {
+      delete symbolLabels[sym.id];
+    } else {
+      symbolLabels[sym.id] = next;
+    }
+    AB27Storage.setJSON(AB27Storage.KEYS.SYMBOL_LABELS, symbolLabels);
+    AB27DriveSync.notifyLocalChange();
+    renderChapter(currentChapter, activeVerse, { scroll: false });
+    return true;
+  }
+
   function getSymbolsForVerse(book, chapter, verse) {
     const key = noteKey(book, chapter, verse);
     const arr = verseSymbols[key];
@@ -750,7 +770,7 @@
       btn.type = 'button';
       btn.className = 'verse-symbol-badge';
       btn.textContent = sym.char;
-      btn.title = `${sym.label} — clicca per gestire simboli`;
+      btn.title = `${getSymbolLabel(sym)} — clicca per gestire simboli`;
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         setActiveVerse(verse);
@@ -823,10 +843,29 @@
     }
     grid.innerHTML = '';
     RELIGIOUS_SYMBOLS.forEach((sym) => {
+      const label = getSymbolLabel(sym);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `symbol-chip${assigned.has(sym.id) ? ' selected' : ''}`;
-      btn.innerHTML = `<span class="sym-glyph">${sym.char}</span><span>${escapeHtml(sym.label)}</span>`;
+      btn.innerHTML = `<span class="sym-glyph">${sym.char}</span><span>${escapeHtml(label)}</span>`;
+
+      const editBtn = document.createElement('span');
+      editBtn.className = 'symbol-edit-btn';
+      editBtn.role = 'button';
+      editBtn.tabIndex = 0;
+      editBtn.textContent = '✏️';
+      editBtn.title = `Rinomina "${label}"`;
+      editBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (promptRenameSymbol(sym)) {
+          renderSymbolPickerGrid();
+          if (document.getElementById('symbols-index-modal')?.classList.contains('open')) {
+            renderSymbolsGroupedIndex();
+          }
+        }
+      });
+      btn.appendChild(editBtn);
+
       btn.addEventListener('click', () => {
         toggleSymbolOnVerse(symbolPickerTarget.book, symbolPickerTarget.chapter, symbolPickerTarget.verse, sym.id);
         renderSymbolPickerGrid();
@@ -899,7 +938,7 @@
       const pill = document.createElement('button');
       pill.type = 'button';
       pill.className = `symbol-filter-pill${symbolsFilterId === sym.id ? ' active' : ''}`;
-      pill.textContent = `${sym.char} ${sym.label} (${items.length})`;
+      pill.textContent = `${sym.char} ${getSymbolLabel(sym)} (${items.length})`;
       pill.onclick = () => {
         symbolsFilterId = sym.id;
         renderSymbolsGroupedIndex();
@@ -924,13 +963,23 @@
 
       const card = document.createElement('div');
       card.className = 'symbol-group-card';
+      const label = getSymbolLabel(sym);
       card.innerHTML = `
         <div class="symbol-group-header">
-          <span>${sym.char} ${escapeHtml(sym.label)}</span>
+          <span style="display:inline-flex;align-items:center;gap:0.35rem;">
+            <span>${sym.char} ${escapeHtml(label)}</span>
+            <button type="button" class="btn-icon-sm btn-rename-sym-theme" title="Rinomina tema">✏️</button>
+          </span>
           <span style="font-size:0.75rem;color:var(--text-muted);">${items.length} ${items.length === 1 ? 'verso' : 'versi'}</span>
         </div>
         <div class="symbol-group-items"></div>
       `;
+      card.querySelector('.btn-rename-sym-theme')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (promptRenameSymbol(sym)) {
+          renderSymbolsGroupedIndex();
+        }
+      });
 
       const itemsContainer = card.querySelector('.symbol-group-items');
       items.forEach((ref) => {
@@ -1819,6 +1868,29 @@
     if (bar) bar.style.display = 'none';
   }
 
+  let verseQuickTarget = null;
+  function showVerseQuickBar(verseNum, clientX, clientY) {
+    const bar = document.getElementById('verse-quick-bar');
+    const refEl = document.getElementById('verse-quick-ref');
+    if (!bar) return;
+    verseQuickTarget = Number(verseNum);
+    if (refEl) refEl.textContent = `v.${verseQuickTarget}`;
+    bar.style.display = 'inline-flex';
+
+    const rect = bar.getBoundingClientRect();
+    const width = rect.width || 130;
+    const height = rect.height || 34;
+    const left = Math.min(window.innerWidth - width - 8, Math.max(8, clientX - width / 2));
+    const top = clientY > 96 ? clientY - height - 10 : clientY + 14;
+    bar.style.left = `${left}px`;
+    bar.style.top = `${top}px`;
+  }
+
+  function hideVerseQuickBar() {
+    const bar = document.getElementById('verse-quick-bar');
+    if (bar) bar.style.display = 'none';
+  }
+
   // --- MOBILE DRAWERS ---
   function openMobileNotesDrawer() {
     document.getElementById('study-panel')?.classList.add('mobile-open');
@@ -1841,6 +1913,7 @@
     highlights = AB27Storage.getJSON(AB27Storage.KEYS.HIGHLIGHTS, {});
     bookmarks = AB27Storage.getJSON(AB27Storage.KEYS.BOOKMARKS, []);
     verseSymbols = AB27Storage.getJSON(AB27Storage.KEYS.VERSE_SYMBOLS, {});
+    symbolLabels = AB27Storage.getJSON(AB27Storage.KEYS.SYMBOL_LABELS, {});
     // Non focalizzare / scorrere al verso evidenziato ad ogni sincronizzazione
     renderChapter(currentChapter, activeVerse, { scroll: false });
     renderBookmarks();
@@ -1851,6 +1924,9 @@
     }
     if (document.getElementById('bookmarks-modal')?.classList.contains('open')) {
       renderBookmarksModal();
+    }
+    if (document.getElementById('symbol-picker-modal')?.classList.contains('open')) {
+      renderSymbolPickerGrid();
     }
     if (document.getElementById('symbols-index-modal')?.classList.contains('open')) {
       renderSymbolsGroupedIndex();
@@ -2083,12 +2159,41 @@
         if (el && reader.contains(el) && el.closest('.verse-text')) {
           savedSelectionRange = range.cloneRange();
           const rect = savedSelectionRange.getBoundingClientRect();
+          hideVerseQuickBar();
           showSelectionActions(rect.left + rect.width / 2, rect.top, rect.bottom);
           return;
         }
       }
       hideSelectionActions();
     }
+
+    reader?.addEventListener('scroll', hideVerseQuickBar, { passive: true });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest?.('.verse') && !e.target.closest?.('#verse-quick-bar')) {
+        hideVerseQuickBar();
+      }
+    });
+    document.getElementById('btn-vq-note')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const v = verseQuickTarget || activeVerse;
+      hideVerseQuickBar();
+      setActiveVerse(v, true);
+      if (isMobilePhone()) {
+        openMobileNotesDrawer();
+      } else {
+        document.getElementById('my-note-editor')?.focus();
+      }
+    });
+    document.getElementById('btn-vq-symbol')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const v = verseQuickTarget || activeVerse;
+      hideVerseQuickBar();
+      openSymbolPicker(currentBook, currentChapter, v);
+    });
+    document.getElementById('btn-vq-close')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hideVerseQuickBar();
+    });
 
     document.addEventListener('selectionchange', () => {
       clearTimeout(selChangeTimer);

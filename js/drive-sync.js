@@ -300,7 +300,8 @@ const AB27DriveSync = (() => {
       myNotes: AB27Storage.getJSON(AB27Storage.KEYS.MY_NOTES, {}),
       highlights: AB27Storage.getJSON(AB27Storage.KEYS.HIGHLIGHTS, {}),
       bookmarks: AB27Storage.getJSON(AB27Storage.KEYS.BOOKMARKS, []),
-      verseSymbols: AB27Storage.getJSON(AB27Storage.KEYS.VERSE_SYMBOLS, {})
+      verseSymbols: AB27Storage.getJSON(AB27Storage.KEYS.VERSE_SYMBOLS, {}),
+      symbolLabels: AB27Storage.getJSON(AB27Storage.KEYS.SYMBOL_LABELS, {})
     };
   }
 
@@ -311,6 +312,9 @@ const AB27DriveSync = (() => {
     AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, Array.isArray(data.bookmarks) ? data.bookmarks : []);
     if (data.verseSymbols && typeof data.verseSymbols === 'object') {
       AB27Storage.setJSON(AB27Storage.KEYS.VERSE_SYMBOLS, data.verseSymbols);
+    }
+    if (data.symbolLabels && typeof data.symbolLabels === 'object') {
+      AB27Storage.setJSON(AB27Storage.KEYS.SYMBOL_LABELS, data.symbolLabels);
     }
     hasPendingLocalChanges = false;
     if (onDataAppliedCallback) onDataAppliedCallback();
