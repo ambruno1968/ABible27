@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.3.6';
+  const APP_VERSION = '1.4.0';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -28,9 +28,44 @@
   let currentTheme = localStorage.getItem(AB27Storage.KEYS.THEME) || 'dark';
   let currentFontSize = parseFloat(localStorage.getItem(AB27Storage.KEYS.FONT_SIZE)) || 1.12;
 
+  const RELIGIOUS_SYMBOLS = [
+    { id: 'cross', char: '✝️', label: 'Croce / Redenzione' },
+    { id: 'dove', char: '🕊️', label: 'Spirito Santo' },
+    { id: 'fire', char: '🔥', label: 'Fuoco / Pentecoste' },
+    { id: 'wind', char: '💨', label: 'Vento / Soffio' },
+    { id: 'tongues', char: '🗣️', label: 'Lingue / Annuncio' },
+    { id: 'pray', char: '🙏', label: 'Preghiera' },
+    { id: 'hands', char: '🙌', label: 'Lode / Adorazione' },
+    { id: 'heart', char: '❤️', label: 'Amore / Grazia' },
+    { id: 'bible', char: '📖', label: 'Parola di Dio' },
+    { id: 'oil', char: '🫗', label: 'Unzione' },
+    { id: 'crown', char: '👑', label: 'Re dei re' },
+    { id: 'lamb', char: '🐑', label: 'Agnello di Dio' },
+    { id: 'lion', char: '🦁', label: 'Leone di Giuda' },
+    { id: 'fish', char: '🐟', label: 'Ichthys' },
+    { id: 'star', char: '⭐', label: 'Promessa' },
+    { id: 'light', char: '✨', label: 'Gloria / Luce' },
+    { id: 'candle', char: '🕯️', label: 'Testimonianza' },
+    { id: 'anchor', char: '⚓', label: 'Speranza' },
+    { id: 'shield', char: '🛡️', label: 'Scudo della fede' },
+    { id: 'sword', char: '⚔️', label: 'Spada dello Spirito' },
+    { id: 'bread', char: '🍞', label: 'Pane / Santa Cena' },
+    { id: 'cup', char: '🍷', label: 'Calice / Patto' },
+    { id: 'water', char: '🌊', label: 'Battesimo / Acqua' },
+    { id: 'rainbow', char: '🌈', label: 'Alleanza' },
+    { id: 'olive', char: '🌿', label: 'Pace / Benedizione' },
+    { id: 'wheat', char: '🌾', label: 'Messe / Raccolto' },
+    { id: 'trumpet', char: '🎺', label: 'Ritorno / Risveglio' },
+    { id: 'music', char: '🎵', label: 'Cantico / Lode' },
+    { id: 'steps', char: '👣', label: 'Cammino di fede' },
+    { id: 'warning', char: '⚠️', label: 'Ravvedimento' }
+  ];
+  const SYMBOL_BY_ID = new Map(RELIGIOUS_SYMBOLS.map((s) => [s.id, s]));
+
   let myNotes = AB27Storage.getJSON(AB27Storage.KEYS.MY_NOTES, {});
   let highlights = AB27Storage.getJSON(AB27Storage.KEYS.HIGHLIGHTS, {});
   let bookmarks = AB27Storage.getJSON(AB27Storage.KEYS.BOOKMARKS, []);
+  let verseSymbols = AB27Storage.getJSON(AB27Storage.KEYS.VERSE_SYMBOLS, {});
 
   let commentaryCache = new Map(); // bookId -> entries[]
   let customCommentary = null;     // { name, entries }
@@ -38,14 +73,29 @@
   let customBibDict = null;        // { name, entries }
   let savedSelectionRange = null;
   let noteSaveTimer = null;
+  let activeNoteKey = null;
   let notesScope = 'chapter'; // 'chapter' | 'all'
   let notesSearchQuery = '';
+  let highlightsScope = 'all'; // 'all' | 'chapter'
+  let highlightsSearchQuery = '';
+  let symbolPickerTarget = null; // { book, chapter, verse }
+  let symbolsFilterId = 'all';
 
   // --- HELPERS ---
   const isMobilePhone = () => window.innerWidth < 768;
 
   function noteKey(book, chapter, verse) {
     return `${book}|${chapter}|${verse}`;
+  }
+
+  function createNoteKey(book, chapter, verse) {
+    const base = noteKey(book, chapter, verse);
+    if (!myNotes[base]) return base;
+    let candidate = '';
+    do {
+      candidate = `${base}#${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+    } while (myNotes[candidate]);
+    return candidate;
   }
 
   function highlightKey(version, book, chapter) {
@@ -156,6 +206,8 @@
       populateChapterSelector();
       renderChapter(currentChapter);
       renderBookmarks();
+      updateHighlightsCountBadge();
+      updateSymbolsCountBadge();
     } catch (err) {
       console.error('Errore inizializzazione ABible27:', err);
       setReaderLoading(`Errore di avvio: ${escapeHtml(err.message)}. Prova a ricaricare la pagina (Ctrl+F5).`);
@@ -343,12 +395,13 @@
   }
 
   // --- RENDER CHAPTER ---
-  function renderChapter(chap, targetVerse = 1) {
+  function renderChapter(chap, targetVerse = 1, { scroll = true } = {}) {
     currentChapter = Number(chap);
     localStorage.setItem(AB27Storage.KEYS.ACTIVE_BOOK, currentBook);
     localStorage.setItem(AB27Storage.KEYS.ACTIVE_CHAPTER, String(currentChapter));
 
     const reader = document.getElementById('reader');
+    const prevScrollTop = reader ? reader.scrollTop : 0;
     reader.innerHTML = '';
 
     const titleEl = document.getElementById('current-title');
@@ -371,22 +424,31 @@
       vDiv.id = `verse-${v.verse}`;
       vDiv.dataset.verse = String(v.verse);
 
-      const hasNote = Boolean(myNotes[noteKey(currentBook, currentChapter, v.verse)]?.text?.trim());
+      const verseNotes = getNotesForVerse(currentBook, currentChapter, v.verse);
 
       // Symbol at the start of the verse (NO text highlighting for notes)
       const badge = document.createElement('button');
       badge.type = 'button';
-      badge.className = hasNote ? 'verse-note-badge has-user-note' : 'verse-note-badge';
-      badge.title = hasNote ? 'Apri nota del verso' : 'Aggiungi nota a questo verso';
-      badge.textContent = hasNote ? '📝' : '';
+      applyVerseNoteBadgeState(badge, verseNotes.length);
       badge.addEventListener('click', (e) => {
         e.stopPropagation();
         setActiveVerse(v.verse, true);
         if (isMobilePhone()) {
           openMobileNotesDrawer();
         } else {
-          document.getElementById('my-note-textarea')?.focus();
+          document.getElementById('my-note-editor')?.focus();
         }
+      });
+
+      const symTrigger = document.createElement('button');
+      symTrigger.type = 'button';
+      symTrigger.className = 'verse-symbol-trigger';
+      symTrigger.textContent = '✝';
+      symTrigger.title = 'Inserisci / gestisci simbolo religioso';
+      symTrigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setActiveVerse(v.verse);
+        openSymbolPicker(currentBook, currentChapter, v.verse);
       });
 
       const numSpan = document.createElement('span');
@@ -404,7 +466,15 @@
         textSpan.textContent = v.text;
       }
 
+      // Render religious symbols assigned to this verse
+      const assignedIds = getSymbolsForVerse(currentBook, currentChapter, v.verse);
+      const symWrap = renderVerseSymbolsWrap(currentBook, currentChapter, v.verse, assignedIds);
+      if (symWrap) {
+        textSpan.prepend(symWrap);
+      }
+
       vDiv.appendChild(badge);
+      vDiv.appendChild(symTrigger);
       vDiv.appendChild(numSpan);
       vDiv.appendChild(textSpan);
 
@@ -443,10 +513,14 @@
     };
 
     setActiveVerse(targetVerse, false);
-    if (targetVerse > 1) {
-      document.getElementById(`verse-${targetVerse}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (scroll) {
+      if (targetVerse > 1) {
+        document.getElementById(`verse-${targetVerse}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        reader.scrollTop = 0;
+      }
     } else {
-      reader.scrollTop = 0;
+      reader.scrollTop = prevScrollTop;
     }
     renderNotesList();
   }
@@ -511,75 +585,685 @@
     const key = highlightKey(currentVersion, currentBook, currentChapter);
     if (!highlights[key]) highlights[key] = {};
 
-    if (verseTextEl.querySelector('.highlighted')) {
-      highlights[key][vNum] = verseTextEl.innerHTML;
+    const clone = verseTextEl.cloneNode(true);
+    clone.querySelectorAll('.verse-symbols-wrap').forEach((el) => el.remove());
+
+    if (clone.querySelector('.highlighted')) {
+      highlights[key][vNum] = clone.innerHTML;
     } else {
       delete highlights[key][vNum];
       if (Object.keys(highlights[key]).length === 0) delete highlights[key];
     }
     AB27Storage.setJSON(AB27Storage.KEYS.HIGHLIGHTS, highlights);
+    updateHighlightsCountBadge();
     AB27DriveSync.notifyLocalChange();
   }
 
+  // --- HIGHLIGHTS INDEX POPUP ---
+  function getAllHighlightEntries() {
+    const list = [];
+    Object.entries(highlights || {}).forEach(([key, verseMap]) => {
+      if (!verseMap || typeof verseMap !== 'object') return;
+      const parts = key.split('|');
+      if (parts.length < 3) return;
+      const version = parts[0];
+      const book = parts[1];
+      const chapter = Number(parts[2]) || 1;
+
+      Object.entries(verseMap).forEach(([verseStr, rawHtml]) => {
+        const verse = Number(verseStr) || 1;
+        const temp = document.createElement('div');
+        temp.innerHTML = String(rawHtml || '');
+        const spans = Array.from(temp.querySelectorAll('.highlighted'));
+        if (spans.length === 0) return;
+
+        const highlightedTexts = spans.map((s) => s.textContent.trim()).filter(Boolean);
+        if (highlightedTexts.length === 0) return;
+
+        list.push({
+          key,
+          version,
+          book,
+          chapter,
+          verse,
+          rawHtml: String(rawHtml || ''),
+          highlightedTexts,
+          plainText: temp.textContent.trim()
+        });
+      });
+    });
+
+    list.sort((a, b) => {
+      const ma = resolveBookMeta(a.book)?.code66 || 999;
+      const mb = resolveBookMeta(b.book)?.code66 || 999;
+      if (ma !== mb) return ma - mb;
+      if (a.chapter !== b.chapter) return a.chapter - b.chapter;
+      if (a.verse !== b.verse) return a.verse - b.verse;
+      return a.version.localeCompare(b.version);
+    });
+    return list;
+  }
+
+  function updateHighlightsCountBadge() {
+    const el = document.getElementById('highlights-count-badge');
+    if (el) el.textContent = String(getAllHighlightEntries().length);
+  }
+
+  function openHighlightsModal() {
+    renderHighlightsIndex();
+    document.getElementById('highlights-modal')?.classList.add('open');
+  }
+
+  function renderHighlightsIndex() {
+    const listEl = document.getElementById('highlights-index-list');
+    if (!listEl) return;
+
+    const q = highlightsSearchQuery.trim().toLowerCase();
+    const entries = getAllHighlightEntries().filter((item) => {
+      if (highlightsScope === 'chapter') {
+        if (item.book !== currentBook || item.chapter !== currentChapter) return false;
+      }
+      if (q) {
+        const ref = `${item.book} ${item.chapter}:${item.verse}`.toLowerCase();
+        return ref.includes(q) ||
+          item.version.toLowerCase().includes(q) ||
+          item.plainText.toLowerCase().includes(q);
+      }
+      return true;
+    });
+
+    if (entries.length === 0) {
+      listEl.innerHTML = `<div class="empty-note-list">${
+        highlightsScope === 'chapter'
+          ? 'Nessuna sottolineatura in questo capitolo.'
+          : 'Nessuna sottolineatura salvata.'
+      }</div>`;
+      return;
+    }
+
+    listEl.innerHTML = '';
+    entries.forEach((item) => {
+      const card = document.createElement('div');
+      card.className = 'highlight-index-card';
+
+      const temp = document.createElement('div');
+      temp.innerHTML = item.rawHtml;
+      temp.querySelectorAll('.highlighted').forEach((span) => {
+        const mark = document.createElement('mark');
+        mark.textContent = span.textContent;
+        span.replaceWith(mark);
+      });
+
+      card.innerHTML = `
+        <div class="highlight-index-head">
+          <span>🎨 ${escapeHtml(item.book)} ${item.chapter}:${item.verse} <span style="color:var(--text-muted);font-weight:400;">(${escapeHtml(item.version)})</span></span>
+          <button type="button" class="btn-icon-sm btn-remove-hl-entry" title="Rimuovi sottolineature da questo verso">✕</button>
+        </div>
+        <div class="highlight-index-snippet">${temp.innerHTML}</div>
+      `;
+
+      card.querySelector('.btn-remove-hl-entry').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!confirm(`Rimuovere le sottolineature da ${item.book} ${item.chapter}:${item.verse} (${item.version})?`)) return;
+        if (highlights[item.key]) {
+          delete highlights[item.key][item.verse];
+          if (Object.keys(highlights[item.key]).length === 0) delete highlights[item.key];
+        }
+        AB27Storage.setJSON(AB27Storage.KEYS.HIGHLIGHTS, highlights);
+        updateHighlightsCountBadge();
+        AB27DriveSync.notifyLocalChange();
+        if (item.version === currentVersion && item.book === currentBook && item.chapter === currentChapter) {
+          renderChapter(currentChapter, activeVerse, { scroll: false });
+        }
+        renderHighlightsIndex();
+      });
+
+      card.addEventListener('click', async () => {
+        document.getElementById('highlights-modal')?.classList.remove('open');
+        if (isMobilePhone()) closeSidebar();
+        if (item.version !== currentVersion && availableVersions.includes(item.version)) {
+          await switchVersion(item.version, false);
+        }
+        navigateTo(item.book, item.chapter, item.verse);
+      });
+
+      listEl.appendChild(card);
+    });
+  }
+
+  // --- RELIGIOUS SYMBOLS (30 SIMBOLI + RAGGRUPPAMENTO IN POPUP) ---
+  function getSymbolsForVerse(book, chapter, verse) {
+    const key = noteKey(book, chapter, verse);
+    const arr = verseSymbols[key];
+    return Array.isArray(arr) ? arr.filter((id) => SYMBOL_BY_ID.has(id)) : [];
+  }
+
+  function renderVerseSymbolsWrap(book, chapter, verse, symbolIds) {
+    if (!symbolIds || symbolIds.length === 0) return null;
+    const wrap = document.createElement('span');
+    wrap.className = 'verse-symbols-wrap';
+    symbolIds.forEach((id) => {
+      const sym = SYMBOL_BY_ID.get(id);
+      if (!sym) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'verse-symbol-badge';
+      btn.textContent = sym.char;
+      btn.title = `${sym.label} — clicca per gestire simboli`;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setActiveVerse(verse);
+        openSymbolPicker(book, chapter, verse);
+      });
+      wrap.appendChild(btn);
+    });
+    return wrap;
+  }
+
+  function refreshVerseSymbolsInDOM(book, chapter, verse) {
+    if (book !== currentBook || Number(chapter) !== currentChapter) return;
+    const textSpan = document.querySelector(`#verse-${verse} .verse-text`);
+    if (!textSpan) return;
+    textSpan.querySelectorAll('.verse-symbols-wrap').forEach((el) => el.remove());
+    const ids = getSymbolsForVerse(book, chapter, verse);
+    const wrap = renderVerseSymbolsWrap(book, chapter, verse, ids);
+    if (wrap) textSpan.prepend(wrap);
+  }
+
+  function toggleSymbolOnVerse(book, chapter, verse, symbolId) {
+    const key = noteKey(book, chapter, verse);
+    const current = getSymbolsForVerse(book, chapter, verse);
+    const idx = current.indexOf(symbolId);
+    if (idx >= 0) {
+      current.splice(idx, 1);
+    } else {
+      current.push(symbolId);
+    }
+    if (current.length > 0) {
+      verseSymbols[key] = current;
+    } else {
+      delete verseSymbols[key];
+    }
+    AB27Storage.setJSON(AB27Storage.KEYS.VERSE_SYMBOLS, verseSymbols);
+    updateSymbolsCountBadge();
+    refreshVerseSymbolsInDOM(book, chapter, verse);
+    AB27DriveSync.notifyLocalChange();
+  }
+
+  function countAllSymbolAssignments() {
+    let total = 0;
+    Object.values(verseSymbols || {}).forEach((arr) => {
+      if (Array.isArray(arr)) total += arr.filter((id) => SYMBOL_BY_ID.has(id)).length;
+    });
+    return total;
+  }
+
+  function updateSymbolsCountBadge() {
+    const el = document.getElementById('symbols-count-badge');
+    if (el) el.textContent = String(countAllSymbolAssignments());
+  }
+
+  function openSymbolPicker(book = currentBook, chapter = currentChapter, verse = activeVerse) {
+    symbolPickerTarget = { book, chapter: Number(chapter), verse: Number(verse) };
+    const refEl = document.getElementById('symbol-picker-ref');
+    if (refEl) refEl.textContent = `${symbolPickerTarget.book} ${symbolPickerTarget.chapter}:${symbolPickerTarget.verse}`;
+    renderSymbolPickerGrid();
+    document.getElementById('symbol-picker-modal')?.classList.add('open');
+  }
+
+  function renderSymbolPickerGrid() {
+    const grid = document.getElementById('symbol-picker-grid');
+    const clearBtn = document.getElementById('btn-clear-verse-symbols');
+    if (!grid || !symbolPickerTarget) return;
+    const assigned = new Set(getSymbolsForVerse(symbolPickerTarget.book, symbolPickerTarget.chapter, symbolPickerTarget.verse));
+    if (clearBtn) {
+      clearBtn.style.display = assigned.size > 0 ? 'inline-flex' : 'none';
+      clearBtn.textContent = assigned.size > 1 ? `🗑️ Rimuovi tutti (${assigned.size})` : '🗑️ Rimuovi';
+    }
+    grid.innerHTML = '';
+    RELIGIOUS_SYMBOLS.forEach((sym) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `symbol-chip${assigned.has(sym.id) ? ' selected' : ''}`;
+      btn.innerHTML = `<span class="sym-glyph">${sym.char}</span><span>${escapeHtml(sym.label)}</span>`;
+      btn.addEventListener('click', () => {
+        toggleSymbolOnVerse(symbolPickerTarget.book, symbolPickerTarget.chapter, symbolPickerTarget.verse, sym.id);
+        renderSymbolPickerGrid();
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function clearSymbolsOnVerse(book, chapter, verse) {
+    const key = noteKey(book, chapter, verse);
+    if (!verseSymbols[key]) return;
+    delete verseSymbols[key];
+    AB27Storage.setJSON(AB27Storage.KEYS.VERSE_SYMBOLS, verseSymbols);
+    updateSymbolsCountBadge();
+    refreshVerseSymbolsInDOM(book, chapter, verse);
+    AB27DriveSync.notifyLocalChange();
+  }
+
+  function openSymbolsIndexModal() {
+    renderSymbolsGroupedIndex();
+    document.getElementById('symbols-index-modal')?.classList.add('open');
+  }
+
+  function renderSymbolsGroupedIndex() {
+    const filterBar = document.getElementById('symbols-filter-bar');
+    const listEl = document.getElementById('symbols-index-list');
+    if (!filterBar || !listEl) return;
+
+    const groups = new Map();
+    Object.entries(verseSymbols || {}).forEach(([key, ids]) => {
+      if (!Array.isArray(ids) || ids.length === 0) return;
+      const parts = key.split('|');
+      if (parts.length < 3) return;
+      const book = parts[0];
+      const chapter = Number(parts[1]) || 1;
+      const verse = Number(parts[2]) || 1;
+      ids.forEach((id) => {
+        if (!SYMBOL_BY_ID.has(id)) return;
+        if (!groups.has(id)) groups.set(id, []);
+        groups.get(id).push({ book, chapter, verse });
+      });
+    });
+
+    groups.forEach((arr) => {
+      arr.sort((a, b) => {
+        const ma = resolveBookMeta(a.book)?.code66 || 999;
+        const mb = resolveBookMeta(b.book)?.code66 || 999;
+        if (ma !== mb) return ma - mb;
+        if (a.chapter !== b.chapter) return a.chapter - b.chapter;
+        return a.verse - b.verse;
+      });
+    });
+
+    const totalAssignments = countAllSymbolAssignments();
+    filterBar.innerHTML = '';
+
+    const allPill = document.createElement('button');
+    allPill.type = 'button';
+    allPill.className = `symbol-filter-pill${symbolsFilterId === 'all' ? ' active' : ''}`;
+    allPill.textContent = `Tutti (${totalAssignments})`;
+    allPill.onclick = () => {
+      symbolsFilterId = 'all';
+      renderSymbolsGroupedIndex();
+    };
+    filterBar.appendChild(allPill);
+
+    RELIGIOUS_SYMBOLS.forEach((sym) => {
+      const items = groups.get(sym.id);
+      if (!items || items.length === 0) return;
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = `symbol-filter-pill${symbolsFilterId === sym.id ? ' active' : ''}`;
+      pill.textContent = `${sym.char} ${sym.label} (${items.length})`;
+      pill.onclick = () => {
+        symbolsFilterId = sym.id;
+        renderSymbolsGroupedIndex();
+      };
+      filterBar.appendChild(pill);
+    });
+
+    if (totalAssignments === 0) {
+      listEl.innerHTML = '<div class="empty-note-list">Nessun simbolo inserito. Seleziona un verso e premi "✝️ Inserisci" oppure usa l\'icona ✝ accanto al versetto.</div>';
+      return;
+    }
+
+    if (symbolsFilterId !== 'all' && !groups.has(symbolsFilterId)) {
+      symbolsFilterId = 'all';
+    }
+
+    listEl.innerHTML = '';
+    RELIGIOUS_SYMBOLS.forEach((sym) => {
+      if (symbolsFilterId !== 'all' && symbolsFilterId !== sym.id) return;
+      const items = groups.get(sym.id);
+      if (!items || items.length === 0) return;
+
+      const card = document.createElement('div');
+      card.className = 'symbol-group-card';
+      card.innerHTML = `
+        <div class="symbol-group-header">
+          <span>${sym.char} ${escapeHtml(sym.label)}</span>
+          <span style="font-size:0.75rem;color:var(--text-muted);">${items.length} ${items.length === 1 ? 'verso' : 'versi'}</span>
+        </div>
+        <div class="symbol-group-items"></div>
+      `;
+
+      const itemsContainer = card.querySelector('.symbol-group-items');
+      items.forEach((ref) => {
+        const row = document.createElement('div');
+        row.className = 'symbol-verse-row';
+        const verseObj = currentVerses.find((v) => v.book_name === ref.book && v.chapter === ref.chapter && v.verse === ref.verse);
+        const snippet = verseObj ? verseObj.text.slice(0, 120) + (verseObj.text.length > 120 ? '…' : '') : '';
+        row.innerHTML = `
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:0.8rem;font-weight:700;color:var(--accent);">${escapeHtml(ref.book)} ${ref.chapter}:${ref.verse}</div>
+            ${snippet ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:0.15rem;">${escapeHtml(snippet)}</div>` : ''}
+          </div>
+          <button type="button" class="btn-icon-sm btn-remove-sym-ref" title="Rimuovi simbolo da questo verso">✕</button>
+        `;
+        row.querySelector('.btn-remove-sym-ref').addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleSymbolOnVerse(ref.book, ref.chapter, ref.verse, sym.id);
+          renderSymbolsGroupedIndex();
+        });
+        row.addEventListener('click', () => {
+          document.getElementById('symbols-index-modal')?.classList.remove('open');
+          if (isMobilePhone()) closeSidebar();
+          navigateTo(ref.book, ref.chapter, ref.verse);
+        });
+        itemsContainer.appendChild(row);
+      });
+
+      listEl.appendChild(card);
+    });
+  }
+
   // --- PARALLEL "LE MIE NOTE" WINDOW ---
-  function loadNoteIntoEditor(book, chapter, verse) {
+  const ALLOWED_NOTE_TAGS = new Set([
+    'P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL',
+    'H3', 'H4', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'DIV'
+  ]);
+
+  function sanitizeNoteHtml(rawHtml) {
+    if (!rawHtml || typeof rawHtml !== 'string') return '';
+    const temp = document.createElement('div');
+    temp.innerHTML = rawHtml;
+
+    function cleanNode(node) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        return document.createTextNode(node.textContent || '');
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return null;
+
+      const tag = node.tagName.toUpperCase();
+      if (tag === 'SCRIPT' || tag === 'STYLE') return null;
+
+      const fragOrEl = ALLOWED_NOTE_TAGS.has(tag)
+        ? document.createElement(tag === 'DIV' ? 'p' : tag.toLowerCase())
+        : document.createDocumentFragment();
+
+      Array.from(node.childNodes).forEach((child) => {
+        const cleaned = cleanNode(child);
+        if (cleaned) fragOrEl.appendChild(cleaned);
+      });
+      return fragOrEl;
+    }
+
+    const out = document.createElement('div');
+    Array.from(temp.childNodes).forEach((child) => {
+      const cleaned = cleanNode(child);
+      if (cleaned) out.appendChild(cleaned);
+    });
+
+    const html = out.innerHTML.trim();
+    return htmlToPlainText(html).trim() ? html : '';
+  }
+
+  function htmlToPlainText(html) {
+    if (!html) return '';
+    const temp = document.createElement('div');
+    temp.innerHTML = html;
+    const blocks = [];
+    const blockTags = new Set(['P', 'DIV', 'H3', 'H4', 'LI', 'BLOCKQUOTE']);
+
+    function walk(node) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        blocks.push(node.textContent || '');
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+      const tag = node.tagName.toUpperCase();
+      if (tag === 'BR') {
+        blocks.push('\n');
+        return;
+      }
+      const isBlock = blockTags.has(tag);
+      if (isBlock && blocks.length > 0 && !blocks[blocks.length - 1].endsWith('\n')) {
+        blocks.push('\n');
+      }
+      Array.from(node.childNodes).forEach(walk);
+      if (isBlock && blocks.length > 0 && !blocks[blocks.length - 1].endsWith('\n')) {
+        blocks.push('\n');
+      }
+    }
+
+    Array.from(temp.childNodes).forEach(walk);
+    return blocks.join('').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  function plainTextToHtml(text) {
+    if (!text || typeof text !== 'string') return '';
+    return text
+      .split(/\r?\n/)
+      .map((line) => (line.trim() ? `<p>${escapeHtml(line)}</p>` : '<p><br></p>'))
+      .join('');
+  }
+
+  function hasNoteContent(n) {
+    if (!n || typeof n !== 'object') return false;
+    if (n.title && n.title.trim()) return true;
+    if (n.text && n.text.trim()) return true;
+    if (n.html && htmlToPlainText(n.html).trim()) return true;
+    return false;
+  }
+
+  function getNotesForVerse(book, chapter, verse) {
+    const ch = Number(chapter);
+    const vs = Number(verse);
+    return Object.entries(myNotes)
+      .filter(([, n]) => n && n.book === book && Number(n.chapter) === ch && Number(n.verse) === vs && hasNoteContent(n))
+      .map(([key, n]) => ({ key, ...n }))
+      .sort((a, b) => {
+        const aIsBase = !a.key.includes('#');
+        const bIsBase = !b.key.includes('#');
+        if (aIsBase !== bIsBase) return aIsBase ? -1 : 1;
+        return new Date(a.createdAt || a.updatedAt || 0) - new Date(b.createdAt || b.updatedAt || 0);
+      });
+  }
+
+  function flushPendingNoteSave() {
+    if (noteSaveTimer) {
+      clearTimeout(noteSaveTimer);
+      noteSaveTimer = null;
+      saveCurrentEditorNote();
+    }
+  }
+
+  function applyVerseNoteBadgeState(badge, count) {
+    if (!badge) return;
+    if (count > 0) {
+      badge.className = 'verse-note-badge has-user-note';
+      badge.innerHTML = count > 1 ? `📝<span class="note-count-sup">${count}</span>` : '📝';
+      badge.title = count > 1 ? `${count} note su questo verso` : 'Apri nota del verso';
+    } else {
+      badge.className = 'verse-note-badge';
+      badge.innerHTML = '';
+      badge.title = 'Aggiungi nota a questo verso';
+    }
+  }
+
+  function updateVerseNoteBadge(book, chapter, verse) {
+    if (book !== currentBook || Number(chapter) !== currentChapter) return;
+    const vDiv = document.getElementById(`verse-${verse}`);
+    const badge = vDiv?.querySelector('.verse-note-badge');
+    if (!badge) return;
+    const count = getNotesForVerse(book, chapter, verse).length;
+    applyVerseNoteBadgeState(badge, count);
+  }
+
+  function renderVerseNotesBar(book, chapter, verse, verseNotes) {
+    const bar = document.getElementById('verse-notes-bar');
+    if (!bar) return;
+    bar.innerHTML = '';
+
+    verseNotes.forEach((n, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `verse-note-tab${n.key === activeNoteKey ? ' active' : ''}`;
+      btn.textContent = n.title?.trim() || `Nota ${idx + 1}`;
+      btn.title = btn.textContent;
+      btn.addEventListener('click', () => {
+        if (n.key === activeNoteKey) return;
+        flushPendingNoteSave();
+        loadNoteIntoEditor(book, chapter, verse, n.key);
+      });
+      bar.appendChild(btn);
+    });
+
+    const isEditingUnsavedNew = activeNoteKey && !verseNotes.some((n) => n.key === activeNoteKey);
+    if (verseNotes.length > 0 && isEditingUnsavedNew) {
+      const draftBtn = document.createElement('button');
+      draftBtn.type = 'button';
+      draftBtn.className = 'verse-note-tab active';
+      draftBtn.textContent = `Nota ${verseNotes.length + 1}`;
+      bar.appendChild(draftBtn);
+    }
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'btn-new-verse-note';
+    addBtn.textContent = '+ Nuova nota';
+    addBtn.title = 'Aggiungi un\'altra nota su questo stesso verso';
+    addBtn.addEventListener('click', () => {
+      startNewNoteForCurrentVerse();
+    });
+    bar.appendChild(addBtn);
+  }
+
+  function startNewNoteForCurrentVerse() {
+    const editor = document.getElementById('my-note-editor');
+    if (!editor) return;
+    flushPendingNoteSave();
+    const book = editor.dataset.book || currentBook;
+    const chapter = Number(editor.dataset.chapter) || currentChapter;
+    const verse = Number(editor.dataset.verse) || activeVerse;
+    const newKey = createNoteKey(book, chapter, verse);
+    loadNoteIntoEditor(book, chapter, verse, newKey);
+    editor.focus();
+  }
+
+  function loadNoteIntoEditor(book, chapter, verse, preferredKey = null) {
     const refBadge = document.getElementById('note-target-ref');
-    const textarea = document.getElementById('my-note-textarea');
+    const titleInput = document.getElementById('my-note-title');
+    const editor = document.getElementById('my-note-editor');
     const deleteBtn = document.getElementById('btn-delete-note');
     const statusEl = document.getElementById('note-save-status');
-    if (!refBadge || !textarea) return;
+    if (!refBadge || !editor) return;
 
     refBadge.textContent = `${book} ${chapter}:${verse}`;
-    textarea.dataset.book = book;
-    textarea.dataset.chapter = String(chapter);
-    textarea.dataset.verse = String(verse);
+    editor.dataset.book = book;
+    editor.dataset.chapter = String(chapter);
+    editor.dataset.verse = String(verse);
 
-    const existing = myNotes[noteKey(book, chapter, verse)];
-    textarea.value = existing?.text || '';
-    if (deleteBtn) deleteBtn.style.display = existing?.text ? 'inline-flex' : 'none';
+    const verseNotes = getNotesForVerse(book, chapter, verse);
+    if (preferredKey) {
+      activeNoteKey = preferredKey;
+    } else if (verseNotes.length > 0) {
+      activeNoteKey = verseNotes[0].key;
+    } else {
+      activeNoteKey = noteKey(book, chapter, verse);
+    }
+
+    const existing = myNotes[activeNoteKey];
+    if (titleInput) titleInput.value = existing?.title || '';
+
+    if (existing?.html) {
+      editor.innerHTML = sanitizeNoteHtml(existing.html);
+    } else if (existing?.text) {
+      editor.innerHTML = plainTextToHtml(existing.text);
+    } else {
+      editor.innerHTML = '';
+    }
+
+    const hasContent = hasNoteContent(existing);
+    if (deleteBtn) deleteBtn.style.display = hasContent ? 'inline-flex' : 'none';
     if (statusEl) statusEl.textContent = existing?.updatedAt ? 'Salvata' : 'Nessuna nota';
+
+    renderVerseNotesBar(book, chapter, verse, verseNotes);
+    updateNoteToolbarState();
   }
 
   function saveCurrentEditorNote() {
-    const textarea = document.getElementById('my-note-textarea');
-    if (!textarea) return;
-    const book = textarea.dataset.book || currentBook;
-    const chapter = Number(textarea.dataset.chapter) || currentChapter;
-    const verse = Number(textarea.dataset.verse) || activeVerse;
-    const text = textarea.value.trim();
-    const key = noteKey(book, chapter, verse);
+    const editor = document.getElementById('my-note-editor');
+    const titleInput = document.getElementById('my-note-title');
+    if (!editor) return;
+    const book = editor.dataset.book || currentBook;
+    const chapter = Number(editor.dataset.chapter) || currentChapter;
+    const verse = Number(editor.dataset.verse) || activeVerse;
+    const key = activeNoteKey || noteKey(book, chapter, verse);
+    activeNoteKey = key;
 
-    if (text) {
+    const title = titleInput?.value.trim() || '';
+    const html = sanitizeNoteHtml(editor.innerHTML);
+    const text = htmlToPlainText(html);
+    const hasContent = Boolean(text || title);
+
+    if (hasContent) {
+      const prev = myNotes[key];
       myNotes[key] = {
+        id: key,
         book,
         chapter,
         verse,
+        title,
+        html,
         text,
+        createdAt: prev?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString()
       };
     } else {
       delete myNotes[key];
+      if (document.activeElement !== editor && editor.innerHTML !== '') {
+        editor.innerHTML = '';
+      }
     }
 
     AB27Storage.setJSON(AB27Storage.KEYS.MY_NOTES, myNotes);
     AB27DriveSync.notifyLocalChange();
-    updateVerseNoteBadge(book, chapter, verse, Boolean(text));
+    updateVerseNoteBadge(book, chapter, verse);
+    renderVerseNotesBar(book, chapter, verse, getNotesForVerse(book, chapter, verse));
     renderNotesList();
 
     const deleteBtn = document.getElementById('btn-delete-note');
-    if (deleteBtn) deleteBtn.style.display = text ? 'inline-flex' : 'none';
+    if (deleteBtn) deleteBtn.style.display = hasContent ? 'inline-flex' : 'none';
     const statusEl = document.getElementById('note-save-status');
-    if (statusEl) statusEl.textContent = text ? '✓ Salvata' : 'Nota rimossa';
+    if (statusEl) statusEl.textContent = hasContent ? '✓ Salvata' : 'Nota rimossa';
   }
 
-  function updateVerseNoteBadge(book, chapter, verse, hasNote) {
-    if (book !== currentBook || chapter !== currentChapter) return;
-    const vDiv = document.getElementById(`verse-${verse}`);
-    const badge = vDiv?.querySelector('.verse-note-badge');
-    if (!badge) return;
-    badge.className = hasNote ? 'verse-note-badge has-user-note' : 'verse-note-badge';
-    badge.textContent = hasNote ? '📝' : '';
-    badge.title = hasNote ? 'Apri nota del verso' : 'Aggiungi nota a questo verso';
+  function updateNoteToolbarState() {
+    const toolbar = document.getElementById('note-format-toolbar');
+    const editor = document.getElementById('my-note-editor');
+    if (!toolbar || !editor) return;
+    const sel = window.getSelection();
+    const insideEditor = sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode);
+
+    toolbar.querySelectorAll('.note-fmt-btn[data-cmd]').forEach((btn) => {
+      const cmd = btn.dataset.cmd;
+      if (!insideEditor || cmd === 'removeFormat') {
+        btn.classList.remove('active');
+        return;
+      }
+      try {
+        btn.classList.toggle('active', document.queryCommandState(cmd));
+      } catch {
+        btn.classList.remove('active');
+      }
+    });
+
+    let activeBlock = '';
+    if (insideEditor) {
+      try {
+        activeBlock = String(document.queryCommandValue('formatBlock') || '').toLowerCase().replace(/[<>]/g, '');
+      } catch {
+        activeBlock = '';
+      }
+    }
+    toolbar.querySelectorAll('.note-fmt-btn[data-block]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.block === activeBlock);
+    });
   }
 
   function renderNotesList() {
@@ -587,20 +1271,36 @@
     if (!list) return;
 
     const q = notesSearchQuery.trim().toLowerCase();
-    const entries = Object.values(myNotes).filter((n) => {
-      if (!n?.text) return false;
-      if (q) {
-        const ref = `${n.book} ${n.chapter}:${n.verse}`.toLowerCase();
-        return n.text.toLowerCase().includes(q) || ref.includes(q);
-      }
-      if (notesScope === 'chapter') {
-        return n.book === currentBook && Number(n.chapter) === currentChapter;
-      }
-      return true;
+    const entries = Object.entries(myNotes)
+      .filter(([, n]) => {
+        if (!hasNoteContent(n)) return false;
+        if (q) {
+          const ref = `${n.book} ${n.chapter}:${n.verse}`.toLowerCase();
+          const title = (n.title || '').toLowerCase();
+          const text = (n.text || '').toLowerCase();
+          return text.includes(q) || title.includes(q) || ref.includes(q);
+        }
+        if (notesScope === 'chapter') {
+          return n.book === currentBook && Number(n.chapter) === currentChapter;
+        }
+        return true;
+      })
+      .map(([key, n]) => ({ key, ...n }));
+
+    // Count notes per verse to show index label when multiple notes share a verse
+    const verseCountMap = new Map();
+    const verseIndexMap = new Map();
+    Object.entries(myNotes).forEach(([k, n]) => {
+      if (!hasNoteContent(n)) return;
+      const vKey = noteKey(n.book, n.chapter, n.verse);
+      verseCountMap.set(vKey, (verseCountMap.get(vKey) || 0) + 1);
     });
 
     entries.sort((a, b) => {
-      if (a.book === b.book && a.chapter === b.chapter) return a.verse - b.verse;
+      if (a.book === b.book && Number(a.chapter) === Number(b.chapter)) {
+        if (Number(a.verse) !== Number(b.verse)) return Number(a.verse) - Number(b.verse);
+        return new Date(a.createdAt || a.updatedAt || 0) - new Date(b.createdAt || b.updatedAt || 0);
+      }
       return new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0);
     });
 
@@ -615,17 +1315,31 @@
 
     list.innerHTML = '';
     entries.forEach((n) => {
+      const vKey = noteKey(n.book, n.chapter, n.verse);
+      const nextIdx = (verseIndexMap.get(vKey) || 0) + 1;
+      verseIndexMap.set(vKey, nextIdx);
+      const totalForVerse = verseCountMap.get(vKey) || 1;
+
       const card = document.createElement('div');
-      card.className = 'note-card';
+      card.className = `note-card${n.key === activeNoteKey ? ' active-note-card' : ''}`;
+      const previewHtml = n.html ? sanitizeNoteHtml(n.html) : plainTextToHtml(n.text || '');
+      const multiTag = totalForVerse > 1 ? `<span>Nota ${nextIdx}/${totalForVerse}</span>` : '';
+      const titleHtml = n.title?.trim() ? `<div class="note-card-title">${escapeHtml(n.title.trim())}</div>` : '';
+
       card.innerHTML = `
-        <div class="note-card-ref">📝 ${n.book} ${n.chapter}:${n.verse}</div>
-        <div class="note-card-preview">${escapeHtml(n.text)}</div>
+        <div class="note-card-ref"><span>📝 ${escapeHtml(n.book)} ${n.chapter}:${n.verse}</span>${multiTag}</div>
+        ${titleHtml}
+        <div class="note-card-preview">${previewHtml}</div>
       `;
       card.addEventListener('click', () => {
+        flushPendingNoteSave();
         if (n.book !== currentBook || Number(n.chapter) !== currentChapter) {
-          navigateTo(n.book, n.chapter, n.verse);
+          navigateTo(n.book, n.chapter, n.verse).then(() => {
+            loadNoteIntoEditor(n.book, n.chapter, n.verse, n.key);
+          });
         } else {
-          setActiveVerse(n.verse, true);
+          setActiveVerse(n.verse, false);
+          loadNoteIntoEditor(n.book, n.chapter, n.verse, n.key);
           document.getElementById(`verse-${n.verse}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
       });
@@ -917,94 +1631,157 @@
     });
   }
 
-  // --- BOOKMARKS ---
+  // --- BOOKMARKS (MAX 3 PIÙ RECENTI NEL MENU, IL RESTO IN POPUP) ---
+  function getSortedBookmarks() {
+    return bookmarks
+      .map((b, originalIndex) => ({ b, originalIndex }))
+      .sort((a, b) => {
+        const ta = new Date(a.b.lastUsedAt || a.b.createdAt || 0).getTime();
+        const tb = new Date(b.b.lastUsedAt || b.b.createdAt || 0).getTime();
+        if (tb !== ta) return tb - ta;
+        return a.originalIndex - b.originalIndex;
+      });
+  }
+
   function addBookmark() {
-    const exists = bookmarks.some(
+    const now = new Date().toISOString();
+    const existing = bookmarks.find(
       (b) => b.book === currentBook && b.chapter === currentChapter && b.verse === activeVerse
     );
-    if (!exists) {
+    if (existing) {
+      existing.lastUsedAt = now;
+    } else {
       bookmarks.unshift({
         book: currentBook,
         chapter: currentChapter,
         verse: activeVerse,
-        createdAt: new Date().toISOString()
+        createdAt: now,
+        lastUsedAt: now
       });
+    }
+    AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, bookmarks);
+    AB27DriveSync.notifyLocalChange();
+    renderBookmarks();
+  }
+
+  function createBookmarkRow(b, originalIndex, { inModal = false } = {}) {
+    const refText = `${b.book} ${b.chapter}:${b.verse}`;
+    const displayLabel = b.label ? b.label : refText;
+    const row = document.createElement('div');
+    row.className = 'bookmark-item';
+    row.innerHTML = `
+      <div class="bookmark-link" style="flex:1;min-width:0;overflow:hidden;">
+        <div class="bookmark-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;">${escapeHtml(displayLabel)}</div>
+        ${b.label ? `<div style="font-size:0.7rem;color:var(--text-muted);">${escapeHtml(refText)}</div>` : ''}
+      </div>
+      <div style="display:flex;gap:0.15rem;flex-shrink:0;">
+        <button type="button" class="btn-icon-sm btn-rename-bookmark" title="Rinomina">✏️</button>
+        <button type="button" class="btn-icon-sm btn-remove-bookmark" title="Rimuovi">✕</button>
+      </div>
+    `;
+    row.querySelector('.bookmark-link').onclick = () => {
+      b.lastUsedAt = new Date().toISOString();
       AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, bookmarks);
       AB27DriveSync.notifyLocalChange();
       renderBookmarks();
-    }
+      if (inModal) {
+        document.getElementById('bookmarks-modal')?.classList.remove('open');
+      }
+      navigateTo(b.book, b.chapter, b.verse);
+      if (isMobilePhone()) closeSidebar();
+    };
+    row.querySelector('.btn-rename-bookmark').onclick = (e) => {
+      e.stopPropagation();
+      const linkDiv = row.querySelector('.bookmark-link');
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = b.label || refText;
+      input.style.cssText = 'width:100%;font-size:0.8rem;padding:0.2rem 0.4rem;';
+      linkDiv.innerHTML = '';
+      linkDiv.appendChild(input);
+      input.focus();
+      input.select();
+
+      let committed = false;
+      const commitRename = () => {
+        if (committed) return;
+        committed = true;
+        const next = input.value.trim();
+        if (next && next !== refText) {
+          b.label = next;
+        } else {
+          delete b.label;
+        }
+        AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, bookmarks);
+        AB27DriveSync.notifyLocalChange();
+        renderBookmarks();
+        if (inModal) renderBookmarksModal();
+      };
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') commitRename();
+        if (ev.key === 'Escape') {
+          committed = true;
+          renderBookmarks();
+          if (inModal) renderBookmarksModal();
+        }
+      });
+      input.addEventListener('blur', commitRename);
+    };
+    row.querySelector('.btn-remove-bookmark').onclick = (e) => {
+      e.stopPropagation();
+      bookmarks.splice(originalIndex, 1);
+      AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, bookmarks);
+      AB27DriveSync.notifyLocalChange();
+      renderBookmarks();
+      if (inModal) renderBookmarksModal();
+    };
+    return row;
   }
 
   function renderBookmarks() {
     const list = document.getElementById('bookmarks-list');
+    const moreBtn = document.getElementById('btn-open-bookmarks');
     if (!list) return;
-    if (bookmarks.length === 0) {
+
+    const sorted = getSortedBookmarks();
+    if (sorted.length === 0) {
+      list.innerHTML = '<div class="empty-note-list">Nessun segnalibro.</div>';
+      if (moreBtn) moreBtn.style.display = 'none';
+      return;
+    }
+
+    list.innerHTML = '';
+    sorted.slice(0, 3).forEach(({ b, originalIndex }) => {
+      list.appendChild(createBookmarkRow(b, originalIndex, { inModal: false }));
+    });
+
+    if (moreBtn) {
+      if (sorted.length > 3) {
+        moreBtn.style.display = 'block';
+        moreBtn.textContent = `📋 Altri segnalibri (${sorted.length - 3})`;
+      } else {
+        moreBtn.style.display = 'none';
+      }
+    }
+  }
+
+  function renderBookmarksModal() {
+    const list = document.getElementById('bookmarks-modal-list');
+    if (!list) return;
+    const sorted = getSortedBookmarks();
+    if (sorted.length === 0) {
       list.innerHTML = '<div class="empty-note-list">Nessun segnalibro.</div>';
       return;
     }
     list.innerHTML = '';
-    bookmarks.forEach((b, idx) => {
-      const refText = `${b.book} ${b.chapter}:${b.verse}`;
-      const displayLabel = b.label ? b.label : refText;
-      const row = document.createElement('div');
-      row.className = 'bookmark-item';
-      row.innerHTML = `
-        <div class="bookmark-link" style="flex:1;min-width:0;overflow:hidden;">
-          <div class="bookmark-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;">${escapeHtml(displayLabel)}</div>
-          ${b.label ? `<div style="font-size:0.7rem;color:var(--text-muted);">${escapeHtml(refText)}</div>` : ''}
-        </div>
-        <div style="display:flex;gap:0.15rem;flex-shrink:0;">
-          <button type="button" class="btn-icon-sm btn-rename-bookmark" title="Rinomina">✏️</button>
-          <button type="button" class="btn-icon-sm btn-remove-bookmark" title="Rimuovi">✕</button>
-        </div>
-      `;
-      row.querySelector('.bookmark-link').onclick = () => {
-        navigateTo(b.book, b.chapter, b.verse);
-        if (isMobilePhone()) closeSidebar();
-      };
-      row.querySelector('.btn-rename-bookmark').onclick = (e) => {
-        e.stopPropagation();
-        const linkDiv = row.querySelector('.bookmark-link');
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.value = b.label || refText;
-        input.style.cssText = 'width:100%;font-size:0.8rem;padding:0.2rem 0.4rem;';
-        linkDiv.innerHTML = '';
-        linkDiv.appendChild(input);
-        input.focus();
-        input.select();
-
-        let committed = false;
-        const commitRename = () => {
-          if (committed) return;
-          committed = true;
-          const next = input.value.trim();
-          if (next && next !== refText) {
-            b.label = next;
-          } else {
-            delete b.label;
-          }
-          AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, bookmarks);
-          AB27DriveSync.notifyLocalChange();
-          renderBookmarks();
-        };
-        input.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Enter') commitRename();
-          if (ev.key === 'Escape') {
-            committed = true;
-            renderBookmarks();
-          }
-        });
-        input.addEventListener('blur', commitRename);
-      };
-      row.querySelector('.btn-remove-bookmark').onclick = () => {
-        bookmarks.splice(idx, 1);
-        AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, bookmarks);
-        AB27DriveSync.notifyLocalChange();
-        renderBookmarks();
-      };
-      list.appendChild(row);
+    sorted.forEach(({ b, originalIndex }) => {
+      list.appendChild(createBookmarkRow(b, originalIndex, { inModal: true }));
     });
+  }
+
+  function openBookmarksModal() {
+    renderBookmarksModal();
+    document.getElementById('bookmarks-modal')?.classList.add('open');
   }
 
   // --- SELECTION FLOATING BAR & CONTEXT MENU ---
@@ -1062,8 +1839,21 @@
     myNotes = AB27Storage.getJSON(AB27Storage.KEYS.MY_NOTES, {});
     highlights = AB27Storage.getJSON(AB27Storage.KEYS.HIGHLIGHTS, {});
     bookmarks = AB27Storage.getJSON(AB27Storage.KEYS.BOOKMARKS, []);
-    renderChapter(currentChapter, activeVerse);
+    verseSymbols = AB27Storage.getJSON(AB27Storage.KEYS.VERSE_SYMBOLS, {});
+    // Non focalizzare / scorrere al verso evidenziato ad ogni sincronizzazione
+    renderChapter(currentChapter, activeVerse, { scroll: false });
     renderBookmarks();
+    updateHighlightsCountBadge();
+    updateSymbolsCountBadge();
+    if (document.getElementById('highlights-modal')?.classList.contains('open')) {
+      renderHighlightsIndex();
+    }
+    if (document.getElementById('bookmarks-modal')?.classList.contains('open')) {
+      renderBookmarksModal();
+    }
+    if (document.getElementById('symbols-index-modal')?.classList.contains('open')) {
+      renderSymbolsGroupedIndex();
+    }
   }
 
   function escapeHtml(str) {
@@ -1084,6 +1874,8 @@
     });
     document.getElementById('btn-prev-chap')?.addEventListener('click', navigatePrevChapter);
     document.getElementById('btn-next-chap')?.addEventListener('click', navigateNextChapter);
+    document.getElementById('btn-prev-chap-header')?.addEventListener('click', navigatePrevChapter);
+    document.getElementById('btn-next-chap-header')?.addEventListener('click', navigateNextChapter);
 
     ['version-select', 'mobile-version-select'].forEach((id) => {
       document.getElementById(id)?.addEventListener('change', (e) => switchVersion(e.target.value));
@@ -1152,20 +1944,93 @@
       });
     }
 
-    const noteTextarea = document.getElementById('my-note-textarea');
-    noteTextarea?.addEventListener('input', () => {
+    const noteEditor = document.getElementById('my-note-editor');
+    const noteTitleInput = document.getElementById('my-note-title');
+    const scheduleNoteSave = () => {
       const statusEl = document.getElementById('note-save-status');
       if (statusEl) statusEl.textContent = 'Salvataggio...';
       clearTimeout(noteSaveTimer);
-      noteSaveTimer = setTimeout(saveCurrentEditorNote, 400);
+      noteSaveTimer = setTimeout(() => {
+        noteSaveTimer = null;
+        saveCurrentEditorNote();
+      }, 400);
+    };
+
+    try {
+      document.execCommand('defaultParagraphSeparator', false, 'p');
+    } catch {}
+
+    noteEditor?.addEventListener('input', () => {
+      if (!htmlToPlainText(noteEditor.innerHTML).trim() && noteEditor.innerHTML === '<br>') {
+        noteEditor.innerHTML = '';
+      }
+      scheduleNoteSave();
+      updateNoteToolbarState();
     });
 
-    document.getElementById('btn-save-note')?.addEventListener('click', saveCurrentEditorNote);
-    document.getElementById('btn-delete-note')?.addEventListener('click', () => {
-      if (noteTextarea && confirm('Eliminare la nota di questo verso?')) {
-        noteTextarea.value = '';
-        saveCurrentEditorNote();
+    noteEditor?.addEventListener('paste', (e) => {
+      e.preventDefault();
+      const htmlData = e.clipboardData?.getData('text/html');
+      const textData = e.clipboardData?.getData('text/plain') || '';
+      const cleanHtml = htmlData ? sanitizeNoteHtml(htmlData) : plainTextToHtml(textData);
+      if (cleanHtml) {
+        document.execCommand('insertHTML', false, cleanHtml);
+      } else if (textData) {
+        document.execCommand('insertText', false, textData);
       }
+      scheduleNoteSave();
+    });
+
+    noteEditor?.addEventListener('keyup', updateNoteToolbarState);
+    noteEditor?.addEventListener('mouseup', updateNoteToolbarState);
+    document.addEventListener('selectionchange', updateNoteToolbarState);
+
+    noteTitleInput?.addEventListener('input', scheduleNoteSave);
+
+    document.getElementById('note-format-toolbar')?.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.note-fmt-btn')) e.preventDefault();
+    });
+    document.getElementById('note-format-toolbar')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.note-fmt-btn');
+      if (!btn || !noteEditor) return;
+      if (document.activeElement !== noteEditor) noteEditor.focus();
+
+      const cmd = btn.dataset.cmd;
+      const block = btn.dataset.block;
+      if (cmd) {
+        document.execCommand(cmd, false, null);
+      } else if (block) {
+        let currentBlock = '';
+        try {
+          currentBlock = String(document.queryCommandValue('formatBlock') || '').toLowerCase().replace(/[<>]/g, '');
+        } catch {}
+        const targetBlock = (currentBlock === block && block !== 'p') ? 'p' : block;
+        document.execCommand('formatBlock', false, targetBlock);
+      }
+      updateNoteToolbarState();
+      scheduleNoteSave();
+    });
+
+    document.getElementById('btn-save-note')?.addEventListener('click', () => {
+      clearTimeout(noteSaveTimer);
+      noteSaveTimer = null;
+      saveCurrentEditorNote();
+    });
+    document.getElementById('btn-delete-note')?.addEventListener('click', () => {
+      if (!noteEditor || !confirm('Eliminare questa nota?')) return;
+      clearTimeout(noteSaveTimer);
+      noteSaveTimer = null;
+      const book = noteEditor.dataset.book || currentBook;
+      const chapter = Number(noteEditor.dataset.chapter) || currentChapter;
+      const verse = Number(noteEditor.dataset.verse) || activeVerse;
+      if (activeNoteKey) delete myNotes[activeNoteKey];
+      if (noteTitleInput) noteTitleInput.value = '';
+      noteEditor.innerHTML = '';
+      AB27Storage.setJSON(AB27Storage.KEYS.MY_NOTES, myNotes);
+      AB27DriveSync.notifyLocalChange();
+      updateVerseNoteBadge(book, chapter, verse);
+      loadNoteIntoEditor(book, chapter, verse);
+      renderNotesList();
     });
 
     document.querySelectorAll('.notes-scope-btn').forEach((btn) => {
@@ -1325,6 +2190,68 @@
 
     // Bookmarks
     document.getElementById('btn-add-bookmark')?.addEventListener('click', addBookmark);
+    document.getElementById('btn-open-bookmarks')?.addEventListener('click', openBookmarksModal);
+    document.getElementById('btn-close-bookmarks')?.addEventListener('click', () => {
+      document.getElementById('bookmarks-modal')?.classList.remove('open');
+    });
+
+    // Highlights index popup
+    document.getElementById('btn-open-highlights')?.addEventListener('click', openHighlightsModal);
+    document.getElementById('btn-close-highlights')?.addEventListener('click', () => {
+      document.getElementById('highlights-modal')?.classList.remove('open');
+    });
+    document.querySelectorAll('.highlights-scope-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        highlightsScope = btn.dataset.scope;
+        document.querySelectorAll('.highlights-scope-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderHighlightsIndex();
+      });
+    });
+    document.getElementById('highlights-search-input')?.addEventListener('input', (e) => {
+      highlightsSearchQuery = e.target.value || '';
+      renderHighlightsIndex();
+    });
+
+    // Symbols picker & grouped index popups
+    document.getElementById('btn-open-symbol-picker')?.addEventListener('click', () => {
+      openSymbolPicker(currentBook, currentChapter, activeVerse);
+    });
+    document.getElementById('btn-sel-symbol')?.addEventListener('pointerdown', (e) => e.preventDefault());
+    document.getElementById('btn-sel-symbol')?.addEventListener('click', () => {
+      const range = savedSelectionRange || (window.getSelection()?.rangeCount > 0 ? window.getSelection().getRangeAt(0) : null);
+      const common = range?.commonAncestorContainer;
+      const vt = (common?.nodeType === 1 ? common : common?.parentElement)?.closest?.('.verse-text');
+      const targetVerse = vt ? Number(vt.dataset.verse) : activeVerse;
+      hideSelectionActions();
+      openSymbolPicker(currentBook, currentChapter, targetVerse);
+    });
+    document.getElementById('btn-close-symbol-picker')?.addEventListener('click', () => {
+      document.getElementById('symbol-picker-modal')?.classList.remove('open');
+    });
+    document.getElementById('btn-clear-verse-symbols')?.addEventListener('click', () => {
+      if (!symbolPickerTarget) return;
+      clearSymbolsOnVerse(symbolPickerTarget.book, symbolPickerTarget.chapter, symbolPickerTarget.verse);
+      renderSymbolPickerGrid();
+    });
+    document.getElementById('btn-done-symbol-picker')?.addEventListener('click', () => {
+      document.getElementById('symbol-picker-modal')?.classList.remove('open');
+    });
+    document.getElementById('btn-picker-open-index')?.addEventListener('click', () => {
+      document.getElementById('symbol-picker-modal')?.classList.remove('open');
+      openSymbolsIndexModal();
+    });
+    document.getElementById('btn-open-symbols-index')?.addEventListener('click', openSymbolsIndexModal);
+    document.getElementById('btn-close-symbols-index')?.addEventListener('click', () => {
+      document.getElementById('symbols-index-modal')?.classList.remove('open');
+    });
+
+    // Close modals when clicking on backdrop
+    document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) backdrop.classList.remove('open');
+      });
+    });
 
     // Import new Bible version
     document.getElementById('btn-import-version')?.addEventListener('click', () => {

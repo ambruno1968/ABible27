@@ -22,6 +22,8 @@ const AB27DriveSync = (() => {
   let cachedFolderId = null;
   let cachedFileId = null;
   let hasPendingLocalChanges = false;
+  let pendingFollowUpPush = false;
+  let lastSyncVisualState = 'idle'; // 'idle' | 'syncing' | 'ok' | 'error'
 
   function setStatus(msg, type = 'info') {
     const el = document.getElementById('sync-status-msg');
@@ -74,17 +76,32 @@ const AB27DriveSync = (() => {
     ['btn-open-sync', 'm-btn-sync'].forEach((id) => {
       const btn = document.getElementById(id);
       if (!btn) return;
+      btn.classList.remove('cloud-connected', 'cloud-syncing', 'cloud-error');
       if (isAuthed) {
-        btn.classList.add('cloud-connected');
-        btn.textContent = `🟢 ${shortLabel}`;
-        btn.title = currentUser?.email ? `Connesso: ${currentUser.email}` : 'Connesso a Google Drive';
+        if (lastSyncVisualState === 'syncing') {
+          btn.classList.add('cloud-syncing');
+          btn.textContent = `🔄 ${shortLabel}`;
+          btn.title = 'Controllo / sincronizzazione in corso...';
+        } else if (lastSyncVisualState === 'error') {
+          btn.classList.add('cloud-error');
+          btn.textContent = `⚠️ ${shortLabel}`;
+          btn.title = 'Errore sincronizzazione Cloud — clicca per dettagli';
+        } else {
+          btn.classList.add('cloud-connected');
+          btn.textContent = `🟢 ${shortLabel}`;
+          btn.title = currentUser?.email ? `Connesso e sincronizzato: ${currentUser.email}` : 'Connesso a Google Drive';
+        }
       } else {
-        btn.classList.remove('cloud-connected');
         btn.textContent = '☁️ Cloud';
         btn.title = 'Cloud Google Drive';
       }
     });
     updateLastSyncUI();
+  }
+
+  function setSyncVisualState(state) {
+    lastSyncVisualState = state;
+    refreshUI();
   }
 
   async function fetchUserInfo(token) {
@@ -278,11 +295,12 @@ const AB27DriveSync = (() => {
   function buildPayload() {
     return {
       app: 'ABible27',
-      schemaVersion: 1,
+      schemaVersion: 2,
       updatedAt: new Date().toISOString(),
       myNotes: AB27Storage.getJSON(AB27Storage.KEYS.MY_NOTES, {}),
       highlights: AB27Storage.getJSON(AB27Storage.KEYS.HIGHLIGHTS, {}),
-      bookmarks: AB27Storage.getJSON(AB27Storage.KEYS.BOOKMARKS, [])
+      bookmarks: AB27Storage.getJSON(AB27Storage.KEYS.BOOKMARKS, []),
+      verseSymbols: AB27Storage.getJSON(AB27Storage.KEYS.VERSE_SYMBOLS, {})
     };
   }
 
@@ -291,6 +309,9 @@ const AB27DriveSync = (() => {
     AB27Storage.setJSON(AB27Storage.KEYS.MY_NOTES, (data.myNotes && typeof data.myNotes === 'object') ? data.myNotes : {});
     AB27Storage.setJSON(AB27Storage.KEYS.HIGHLIGHTS, (data.highlights && typeof data.highlights === 'object') ? data.highlights : {});
     AB27Storage.setJSON(AB27Storage.KEYS.BOOKMARKS, Array.isArray(data.bookmarks) ? data.bookmarks : []);
+    if (data.verseSymbols && typeof data.verseSymbols === 'object') {
+      AB27Storage.setJSON(AB27Storage.KEYS.VERSE_SYMBOLS, data.verseSymbols);
+    }
     hasPendingLocalChanges = false;
     if (onDataAppliedCallback) onDataAppliedCallback();
   }
@@ -397,6 +418,7 @@ const AB27DriveSync = (() => {
     if (silent && (!currentUser || navigator.onLine === false || pendingPushTimer)) return;
     if (!(await ensureToken(silent))) return;
     syncInFlight = true;
+    setSyncVisualState('syncing');
     if (!silent) setStatus('Sincronizzazione dal Cloud (priorità Cloud)...', 'info');
     try {
       const folderId = await ensureDriveFolder();
@@ -405,29 +427,38 @@ const AB27DriveSync = (() => {
         const remote = await downloadDriveFile(existing.id);
         applyPayload(remote);
         localStorage.setItem(AB27Storage.KEYS.LAST_SYNC, new Date().toISOString());
-        updateLastSyncUI();
+        setSyncVisualState('ok');
         setStatus(`✓ Sincronizzato dal Cloud (priorità Cloud) in Drive/${DRIVE_FOLDER_NAME}.`, 'success');
       } else {
         await uploadDriveFile(buildPayload(), null, folderId);
         localStorage.setItem(AB27Storage.KEYS.LAST_SYNC, new Date().toISOString());
-        updateLastSyncUI();
+        setSyncVisualState('ok');
         setStatus(`✓ Nessun file sul Cloud: backup iniziale caricato in Drive/${DRIVE_FOLDER_NAME}.`, 'success');
       }
     } catch (err) {
+      setSyncVisualState('error');
       setStatus(`Errore sincronizzazione: ${err.message}`, 'error');
     } finally {
       syncInFlight = false;
+      if (pendingFollowUpPush) {
+        pendingFollowUpPush = false;
+        pushToDrive({ silent: true });
+      }
     }
   }
 
   async function pushToDrive({ silent = false, keepalive = false } = {}) {
     if (syncInFlight) {
-      if (silent) notifyLocalChange();
+      pendingFollowUpPush = true;
       return;
     }
-    if (silent && (!currentUser || navigator.onLine === false)) return;
+    if (silent && (!currentUser || navigator.onLine === false)) {
+      if (currentUser && navigator.onLine === false) setSyncVisualState('error');
+      return;
+    }
     if (!(await ensureToken(silent))) return;
     syncInFlight = true;
+    setSyncVisualState('syncing');
     if (!silent) setStatus('Caricamento su Google Drive...', 'info');
     try {
       const folderId = cachedFolderId || (await ensureDriveFolder());
@@ -435,14 +466,19 @@ const AB27DriveSync = (() => {
       await uploadDriveFile(buildPayload(), fileId, folderId, { keepalive });
       hasPendingLocalChanges = false;
       localStorage.setItem(AB27Storage.KEYS.LAST_SYNC, new Date().toISOString());
-      updateLastSyncUI();
+      setSyncVisualState('ok');
       setStatus(`✓ Backup caricato in Drive/${DRIVE_FOLDER_NAME}.`, 'success');
     } catch (err) {
       cachedFolderId = null;
       cachedFileId = null;
+      setSyncVisualState('error');
       setStatus(`Errore caricamento: ${err.message}`, 'error');
     } finally {
       syncInFlight = false;
+      if (pendingFollowUpPush) {
+        pendingFollowUpPush = false;
+        pushToDrive({ silent: true });
+      }
     }
   }
 
@@ -473,11 +509,12 @@ const AB27DriveSync = (() => {
   function notifyLocalChange() {
     hasPendingLocalChanges = true;
     if (!currentUser) return;
+    setSyncVisualState('syncing');
     if (pendingPushTimer) clearTimeout(pendingPushTimer);
     pendingPushTimer = setTimeout(() => {
       pendingPushTimer = null;
       pushToDrive({ silent: true });
-    }, 1500);
+    }, 450);
   }
 
   function flushFinalSync() {
