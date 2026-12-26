@@ -18,4 +18,4 @@ Applicazione Web Progressiva (PWA) per lo studio biblico, basata su **ABible26**
 ```bash
 npm start
 ```
-Apri `http://localhost:3027` in Chrome/Edge (o installa come PWA su ChromeOS / Android).
+Apri `http://localhost:4127` in Chrome/Edge (o installa come PWA su ChromeOS / Android).

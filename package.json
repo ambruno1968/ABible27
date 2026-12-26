@@ -1,10 +1,10 @@
 {
   "name": "abible27",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "ABible27 — Studio Biblico PWA per ChromeOS Tablet e Android",
   "author": "Bruno A.M.",
   "license": "UNLICENSED",
   "scripts": {
-    "start": "npx --yes serve -l 3027 ."
+    "start": "npx --yes serve -l 4127 ."
   }
 }

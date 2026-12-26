@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.4.3';
+  const APP_VERSION = '1.4.4';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -58,7 +58,62 @@
     { id: 'trumpet', char: '🎺', label: 'Ritorno / Risveglio' },
     { id: 'music', char: '🎵', label: 'Cantico / Lode' },
     { id: 'steps', char: '👣', label: 'Cammino di fede' },
-    { id: 'warning', char: '⚠️', label: 'Ravvedimento' }
+    { id: 'warning', char: '⚠️', label: 'Ravvedimento' },
+    // 54 simboli evangelici aggiuntivi senza nome (personalizzabili con ✏️)
+    { id: 'sym_cloud', char: '☁️', label: '' },
+    { id: 'sym_sun', char: '☀️', label: '' },
+    { id: 'sym_sunrise', char: '🌅', label: '' },
+    { id: 'sym_suncloud', char: '🌤️', label: '' },
+    { id: 'sym_rain', char: '🌧️', label: '' },
+    { id: 'sym_droplet', char: '💧', label: '' },
+    { id: 'sym_lightning', char: '⚡', label: '' },
+    { id: 'sym_tree', char: '🌳', label: '' },
+    { id: 'sym_seedling', char: '🌱', label: '' },
+    { id: 'sym_palm', char: '🌴', label: '' },
+    { id: 'sym_blossom', char: '🌼', label: '' },
+    { id: 'sym_grapes', char: '🍇', label: '' },
+    { id: 'sym_honey', char: '🍯', label: '' },
+    { id: 'sym_salt', char: '🧂', label: '' },
+    { id: 'sym_lamp', char: '🪔', label: '' },
+    { id: 'sym_flashlight', char: '🔦', label: '' },
+    { id: 'sym_scroll', char: '📜', label: '' },
+    { id: 'sym_pen', char: '✍️', label: '' },
+    { id: 'sym_key', char: '🔑', label: '' },
+    { id: 'sym_door', char: '🚪', label: '' },
+    { id: 'sym_lock', char: '🔒', label: '' },
+    { id: 'sym_unlock', char: '🔓', label: '' },
+    { id: 'sym_chain', char: '⛓️', label: '' },
+    { id: 'sym_compass', char: '🧭', label: '' },
+    { id: 'sym_map', char: '🗺️', label: '' },
+    { id: 'sym_mountain', char: '⛰️', label: '' },
+    { id: 'sym_rock', char: '🪨', label: '' },
+    { id: 'sym_tent', char: '⛺', label: '' },
+    { id: 'sym_church', char: '⛪', label: '' },
+    { id: 'sym_house', char: '🏠', label: '' },
+    { id: 'sym_family', char: '👨‍👩‍👧‍👦', label: '' },
+    { id: 'sym_handshake', char: '🤝', label: '' },
+    { id: 'sym_gift', char: '🎁', label: '' },
+    { id: 'sym_gem', char: '💎', label: '' },
+    { id: 'sym_trophy', char: '🏆', label: '' },
+    { id: 'sym_medal', char: '🥇', label: '' },
+    { id: 'sym_target', char: '🎯', label: '' },
+    { id: 'sym_megaphone', char: '📣', label: '' },
+    { id: 'sym_bell', char: '🔔', label: '' },
+    { id: 'sym_harp', char: '🎶', label: '' },
+    { id: 'sym_mic', char: '🎤', label: '' },
+    { id: 'sym_ear', char: '👂', label: '' },
+    { id: 'sym_eye', char: '👁️', label: '' },
+    { id: 'sym_brain', char: '🧠', label: '' },
+    { id: 'sym_hourglass', char: '⏳', label: '' },
+    { id: 'sym_clock', char: '⏰', label: '' },
+    { id: 'sym_calendar', char: '📅', label: '' },
+    { id: 'sym_scale', char: '⚖️', label: '' },
+    { id: 'sym_hammer', char: '🔨', label: '' },
+    { id: 'sym_brick', char: '🧱', label: '' },
+    { id: 'sym_boat', char: '⛵', label: '' },
+    { id: 'sym_eagle', char: '🦅', label: '' },
+    { id: 'sym_butterfly', char: '🦋', label: '' },
+    { id: 'sym_sparkleheart', char: '💖', label: '' }
   ];
   const SYMBOL_BY_ID = new Map(RELIGIOUS_SYMBOLS.map((s) => [s.id, s]));
 
@@ -736,8 +791,11 @@
   function promptRenameSymbol(sym) {
     if (!sym) return false;
     const currentLabel = getSymbolLabel(sym);
+    const hint = sym.label
+      ? `lascia vuoto per ripristinare "${sym.label}"`
+      : 'lascia vuoto per lasciare senza nome';
     const input = prompt(
-      `Modifica nome per ${sym.char} (lascia vuoto per ripristinare "${sym.label}"):`,
+      `Modifica nome per ${sym.char} (${hint}):`,
       currentLabel
     );
     if (input === null) return false;
@@ -769,8 +827,11 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'verse-symbol-badge';
+      const symLabel = getSymbolLabel(sym);
       btn.textContent = sym.char;
-      btn.title = `${getSymbolLabel(sym)} — clicca per gestire simboli`;
+      btn.title = symLabel
+        ? `${symLabel} — clicca per gestire simboli`
+        : `${sym.char} — clicca per nominare o gestire`;
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         setActiveVerse(verse);
@@ -847,14 +908,16 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `symbol-chip${assigned.has(sym.id) ? ' selected' : ''}`;
-      btn.innerHTML = `<span class="sym-glyph">${sym.char}</span><span>${escapeHtml(label)}</span>`;
+      btn.innerHTML = label
+        ? `<span class="sym-glyph">${sym.char}</span><span>${escapeHtml(label)}</span>`
+        : `<span class="sym-glyph">${sym.char}</span><span style="color:var(--text-muted);font-size:0.66rem;font-style:italic;">+ nome</span>`;
 
       const editBtn = document.createElement('span');
       editBtn.className = 'symbol-edit-btn';
       editBtn.role = 'button';
       editBtn.tabIndex = 0;
       editBtn.textContent = '✏️';
-      editBtn.title = `Rinomina "${label}"`;
+      editBtn.title = label ? `Rinomina "${label}"` : `Assegna un nome a ${sym.char}`;
       editBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         if (promptRenameSymbol(sym)) {
@@ -938,7 +1001,8 @@
       const pill = document.createElement('button');
       pill.type = 'button';
       pill.className = `symbol-filter-pill${symbolsFilterId === sym.id ? ' active' : ''}`;
-      pill.textContent = `${sym.char} ${getSymbolLabel(sym)} (${items.length})`;
+      const pillLabel = getSymbolLabel(sym) || 'Senza nome';
+      pill.textContent = `${sym.char} ${pillLabel} (${items.length})`;
       pill.onclick = () => {
         symbolsFilterId = sym.id;
         renderSymbolsGroupedIndex();
@@ -963,7 +1027,7 @@
 
       const card = document.createElement('div');
       card.className = 'symbol-group-card';
-      const label = getSymbolLabel(sym);
+      const label = getSymbolLabel(sym) || 'Senza nome';
       card.innerHTML = `
         <div class="symbol-group-header">
           <span style="display:inline-flex;align-items:center;gap:0.35rem;">
