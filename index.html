@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ABible27 v1.4.5</title>
+  <title>ABible27 v1.4.6</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -276,7 +276,41 @@
       padding: 0.25rem 0.55rem;
       font-size: 0.8rem;
       line-height: 1.1;
+      border-radius: 6px;
       flex-shrink: 0;
+    }
+
+    /* Tasti cronologia superiori: forma circolare distinta dai tasti capitolo */
+    .history-nav-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      flex-shrink: 0;
+    }
+    .history-nav-btn {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 50%;
+      background: var(--bg-primary);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .history-nav-btn:hover:not(:disabled) {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: var(--accent);
+    }
+    .history-nav-btn:disabled {
+      opacity: 0.35;
+      color: var(--text-muted);
+      border-color: var(--border);
+      cursor: not-allowed;
     }
 
     .reader-subheader h1 {
@@ -1042,8 +1076,10 @@
       <span class="brand-title">ABible27</span>
       <select id="book-select" aria-label="Libro"></select>
       <select id="chapter-select" aria-label="Capitolo"></select>
-      <button type="button" id="btn-prev-chap" class="btn-secondary" title="Capitolo precedente" style="padding:0.35rem 0.5rem;">◄</button>
-      <button type="button" id="btn-next-chap" class="btn-secondary" title="Capitolo successivo" style="padding:0.35rem 0.5rem;">►</button>
+      <span class="history-nav-group" role="group" aria-label="Cronologia navigazione">
+        <button type="button" id="btn-history-back" class="history-nav-btn" title="Indietro nella cronologia" disabled>↩</button>
+        <button type="button" id="btn-history-forward" class="history-nav-btn" title="Avanti nella cronologia" disabled>↪</button>
+      </span>
     </div>
 
     <div class="topbar-group" id="topbar-actions">
@@ -1367,7 +1403,7 @@
       </div>
 
       <div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.85rem;">
-        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.4.5</span></div>
+        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.4.6</span></div>
         <div style="margin-top:0.4rem;font-size:0.95rem;">Creatore: <strong>BAM68</strong></div>
         <div style="margin-top:0.35rem;font-size:0.8rem;color:var(--text-muted);">
           Versioni incluse: NR 2006, Nuova Diodati, Riveduta 2020.<br>

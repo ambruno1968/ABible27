@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.4.5';
+  const APP_VERSION = '1.4.6';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -137,6 +137,8 @@
   let symbolPickerTarget = null; // { book, chapter, verse }
   let symbolsFilterId = 'all';
   let deferredInstallPrompt = null;
+  const MAX_NAV_HISTORY = 50;
+  let navHistory = loadNavHistory();
 
   // --- HELPERS ---
   const isMobilePhone = () => window.innerWidth < 768;
@@ -262,6 +264,8 @@
       populateBookSelector();
       populateChapterSelector();
       renderChapter(currentChapter);
+      ensureInitialHistoryEntry();
+      updateHistoryButtonsUI();
       renderBookmarks();
       updateHighlightsCountBadge();
       updateSymbolsCountBadge();
@@ -409,7 +413,95 @@
     }
   }
 
-  function navigateTo(bookName, chapter, verse = 1) {
+  // --- NAVIGATION HISTORY (LOCAL) ---
+  function loadNavHistory() {
+    const saved = AB27Storage.getJSON(AB27Storage.KEYS.NAV_HISTORY, null);
+    if (saved && Array.isArray(saved.entries) && Number.isInteger(saved.index)) {
+      const clampedIdx = Math.max(-1, Math.min(saved.entries.length - 1, saved.index));
+      return { entries: saved.entries.slice(-MAX_NAV_HISTORY), index: Math.min(clampedIdx, saved.entries.slice(-MAX_NAV_HISTORY).length - 1) };
+    }
+    return { entries: [], index: -1 };
+  }
+
+  function saveNavHistory() {
+    AB27Storage.setJSON(AB27Storage.KEYS.NAV_HISTORY, navHistory);
+  }
+
+  function ensureInitialHistoryEntry() {
+    if (navHistory.entries.length === 0) {
+      navHistory.entries = [{ book: currentBook, chapter: currentChapter, verse: activeVerse || 1 }];
+      navHistory.index = 0;
+      saveNavHistory();
+    }
+  }
+
+  function pushNavHistory(bookName, chapter, verse = 1) {
+    const ch = Number(chapter) || 1;
+    const vs = Number(verse) || 1;
+    const curr = navHistory.entries[navHistory.index];
+    if (curr && curr.book === bookName && Number(curr.chapter) === ch) {
+      curr.verse = vs;
+      saveNavHistory();
+      updateHistoryButtonsUI();
+      return;
+    }
+    if (navHistory.index < navHistory.entries.length - 1) {
+      navHistory.entries = navHistory.entries.slice(0, navHistory.index + 1);
+    }
+    navHistory.entries.push({ book: bookName, chapter: ch, verse: vs });
+    if (navHistory.entries.length > MAX_NAV_HISTORY) {
+      const overflow = navHistory.entries.length - MAX_NAV_HISTORY;
+      navHistory.entries = navHistory.entries.slice(overflow);
+    }
+    navHistory.index = navHistory.entries.length - 1;
+    saveNavHistory();
+    updateHistoryButtonsUI();
+  }
+
+  function updateHistoryButtonsUI() {
+    const backBtn = document.getElementById('btn-history-back');
+    const fwdBtn = document.getElementById('btn-history-forward');
+    if (backBtn) {
+      const canBack = navHistory.index > 0;
+      backBtn.disabled = !canBack;
+      const target = canBack ? navHistory.entries[navHistory.index - 1] : null;
+      backBtn.title = target
+        ? `Indietro nella cronologia: ${target.book} ${target.chapter}`
+        : 'Nessuna pagina precedente nella cronologia';
+    }
+    if (fwdBtn) {
+      const canFwd = navHistory.index >= 0 && navHistory.index < navHistory.entries.length - 1;
+      fwdBtn.disabled = !canFwd;
+      const target = canFwd ? navHistory.entries[navHistory.index + 1] : null;
+      fwdBtn.title = target
+        ? `Avanti nella cronologia: ${target.book} ${target.chapter}`
+        : 'Nessuna pagina successiva nella cronologia';
+    }
+  }
+
+  function navigateHistoryBack() {
+    if (navHistory.index <= 0) return;
+    navHistory.index -= 1;
+    const target = navHistory.entries[navHistory.index];
+    saveNavHistory();
+    updateHistoryButtonsUI();
+    if (target) {
+      navigateTo(target.book, target.chapter, target.verse || 1, { recordHistory: false });
+    }
+  }
+
+  function navigateHistoryForward() {
+    if (navHistory.index >= navHistory.entries.length - 1) return;
+    navHistory.index += 1;
+    const target = navHistory.entries[navHistory.index];
+    saveNavHistory();
+    updateHistoryButtonsUI();
+    if (target) {
+      navigateTo(target.book, target.chapter, target.verse || 1, { recordHistory: false });
+    }
+  }
+
+  function navigateTo(bookName, chapter, verse = 1, { recordHistory = true } = {}) {
     currentBook = bookName;
     currentChapter = Number(chapter) || 1;
     localStorage.setItem(AB27Storage.KEYS.ACTIVE_BOOK, currentBook);
@@ -419,6 +511,11 @@
     if (bookSel) bookSel.value = currentBook;
     populateChapterSelector();
     renderChapter(currentChapter, verse);
+    if (recordHistory) {
+      pushNavHistory(currentBook, currentChapter, verse);
+    } else {
+      updateHistoryButtonsUI();
+    }
   }
 
   function navigatePrevChapter() {
@@ -2019,8 +2116,8 @@
     document.getElementById('chapter-select')?.addEventListener('change', (e) => {
       navigateTo(currentBook, Number(e.target.value), 1);
     });
-    document.getElementById('btn-prev-chap')?.addEventListener('click', navigatePrevChapter);
-    document.getElementById('btn-next-chap')?.addEventListener('click', navigateNextChapter);
+    document.getElementById('btn-history-back')?.addEventListener('click', navigateHistoryBack);
+    document.getElementById('btn-history-forward')?.addEventListener('click', navigateHistoryForward);
     document.getElementById('btn-prev-chap-header')?.addEventListener('click', navigatePrevChapter);
     document.getElementById('btn-next-chap-header')?.addEventListener('click', navigateNextChapter);
 
