@@ -245,7 +245,13 @@ const AB27DriveSync = (() => {
     }
 
     initClient(clientId, () => {
-      setStatus('✓ Account Google collegato! Ora puoi sincronizzare "Le mie note".', 'success');
+      startupSyncDone = true;
+      setStatus('✓ Account Google collegato! Sincronizzazione automatica in corso...', 'info');
+      if (hasPendingLocalChanges) {
+        pushToDrive();
+      } else {
+        syncCloudPriority();
+      }
     });
 
     tokenClient.requestAccessToken({
@@ -518,7 +524,7 @@ const AB27DriveSync = (() => {
     pendingPushTimer = setTimeout(() => {
       pendingPushTimer = null;
       pushToDrive({ silent: true });
-    }, 450);
+    }, 50);
   }
 
   function flushFinalSync() {
