@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abible27-v37';
+const CACHE_NAME = 'abible27-v40';
 const APP_SHELL = [
   './',
   './index.html',

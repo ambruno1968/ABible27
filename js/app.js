@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.4.6';
+  const APP_VERSION = '1.4.7';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -136,6 +136,8 @@
   let highlightsSearchQuery = '';
   let symbolPickerTarget = null; // { book, chapter, verse }
   let symbolsFilterId = 'all';
+  let symbolsSearchQuery = '';
+  let symbolsAllExpanded = true;
   let deferredInstallPrompt = null;
   const MAX_NAV_HISTORY = 50;
   let navHistory = loadNavHistory();
@@ -1080,6 +1082,14 @@
     });
 
     const totalAssignments = countAllSymbolAssignments();
+    const sortedActiveSymbols = RELIGIOUS_SYMBOLS
+      .filter((sym) => (groups.get(sym.id)?.length || 0) > 0)
+      .sort((a, b) => {
+        const la = (getSymbolLabel(a) || 'Senza nome').toLowerCase();
+        const lb = (getSymbolLabel(b) || 'Senza nome').toLowerCase();
+        return la.localeCompare(lb, 'it');
+      });
+
     filterBar.innerHTML = '';
 
     const allPill = document.createElement('button');
@@ -1092,9 +1102,8 @@
     };
     filterBar.appendChild(allPill);
 
-    RELIGIOUS_SYMBOLS.forEach((sym) => {
+    sortedActiveSymbols.forEach((sym) => {
       const items = groups.get(sym.id);
-      if (!items || items.length === 0) return;
       const pill = document.createElement('button');
       pill.type = 'button';
       pill.className = `symbol-filter-pill${symbolsFilterId === sym.id ? ' active' : ''}`;
@@ -1108,7 +1117,7 @@
     });
 
     if (totalAssignments === 0) {
-      listEl.innerHTML = '<div class="empty-note-list">Nessun simbolo inserito. Seleziona un verso e premi "✝️ Inserisci" oppure usa l\'icona ✝ accanto al versetto.</div>';
+      listEl.innerHTML = '<div class="empty-note-list">Nessun tema assegnato. Tocca un versetto e premi ✝️ per inserire un simbolo.</div>';
       return;
     }
 
@@ -1116,42 +1125,65 @@
       symbolsFilterId = 'all';
     }
 
+    const q = symbolsSearchQuery.trim().toLowerCase();
     listEl.innerHTML = '';
-    RELIGIOUS_SYMBOLS.forEach((sym) => {
-      if (symbolsFilterId !== 'all' && symbolsFilterId !== sym.id) return;
-      const items = groups.get(sym.id);
-      if (!items || items.length === 0) return;
+    let renderedCount = 0;
 
-      const card = document.createElement('div');
-      card.className = 'symbol-group-card';
+    sortedActiveSymbols.forEach((sym) => {
+      if (symbolsFilterId !== 'all' && symbolsFilterId !== sym.id) return;
+      const rawItems = groups.get(sym.id) || [];
       const label = getSymbolLabel(sym) || 'Senza nome';
-      card.innerHTML = `
-        <div class="symbol-group-header">
-          <span style="display:inline-flex;align-items:center;gap:0.35rem;">
-            <span>${sym.char} ${escapeHtml(label)}</span>
-            <button type="button" class="btn-icon-sm btn-rename-sym-theme" title="Rinomina tema">✏️</button>
-          </span>
-          <span style="font-size:0.75rem;color:var(--text-muted);">${items.length} ${items.length === 1 ? 'verso' : 'versi'}</span>
-        </div>
-        <div class="symbol-group-items"></div>
+      const themeMatchesQuery = !q || label.toLowerCase().includes(q);
+
+      const enrichedItems = rawItems
+        .map((ref) => {
+          const verseObj = currentVerses.find((v) => v.book_name === ref.book && v.chapter === ref.chapter && v.verse === ref.verse);
+          const text = verseObj ? verseObj.text : '';
+          return { ref, text };
+        })
+        .filter(({ ref, text }) => {
+          if (themeMatchesQuery) return true;
+          const refStr = `${ref.book} ${ref.chapter}:${ref.verse}`.toLowerCase();
+          return refStr.includes(q) || text.toLowerCase().includes(q);
+        });
+
+      if (enrichedItems.length === 0) return;
+      renderedCount += 1;
+
+      const card = document.createElement('details');
+      card.className = 'symbol-group-card';
+      if (symbolsFilterId !== 'all' || q || symbolsAllExpanded) {
+        card.open = true;
+      }
+
+      const summary = document.createElement('summary');
+      summary.innerHTML = `
+        <span style="display:inline-flex;align-items:center;gap:0.3rem;min-width:0;">
+          <span class="symbol-group-chevron">▸</span>
+          <span>${sym.char} ${escapeHtml(label)}</span>
+          <button type="button" class="btn-icon-sm btn-rename-sym-theme" title="Rinomina tema">✏️</button>
+        </span>
+        <span style="font-size:0.75rem;color:var(--text-muted);flex-shrink:0;">${enrichedItems.length} ${enrichedItems.length === 1 ? 'verso' : 'versi'}</span>
       `;
-      card.querySelector('.btn-rename-sym-theme')?.addEventListener('click', (e) => {
+      summary.querySelector('.btn-rename-sym-theme')?.addEventListener('click', (e) => {
+        e.preventDefault();
         e.stopPropagation();
         if (promptRenameSymbol(sym)) {
           renderSymbolsGroupedIndex();
         }
       });
 
-      const itemsContainer = card.querySelector('.symbol-group-items');
-      items.forEach((ref) => {
+      const itemsContainer = document.createElement('div');
+      itemsContainer.className = 'symbol-group-items';
+
+      enrichedItems.forEach(({ ref, text }) => {
         const row = document.createElement('div');
         row.className = 'symbol-verse-row';
-        const verseObj = currentVerses.find((v) => v.book_name === ref.book && v.chapter === ref.chapter && v.verse === ref.verse);
-        const snippet = verseObj ? verseObj.text.slice(0, 120) + (verseObj.text.length > 120 ? '…' : '') : '';
+        const snippet = text ? text.slice(0, 140) + (text.length > 140 ? '…' : '') : '';
         row.innerHTML = `
           <div style="flex:1;min-width:0;">
-            <div style="font-size:0.8rem;font-weight:700;color:var(--accent);">${escapeHtml(ref.book)} ${ref.chapter}:${ref.verse}</div>
-            ${snippet ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:0.15rem;">${escapeHtml(snippet)}</div>` : ''}
+            <div style="font-size:0.82rem;font-weight:700;color:var(--accent);">${escapeHtml(ref.book)} ${ref.chapter}:${ref.verse}</div>
+            ${snippet ? `<div style="font-size:0.8rem;color:var(--text-muted);margin-top:0.15rem;line-height:1.4;">${escapeHtml(snippet)}</div>` : ''}
           </div>
           <button type="button" class="btn-icon-sm btn-remove-sym-ref" title="Rimuovi simbolo da questo verso">✕</button>
         `;
@@ -1168,8 +1200,14 @@
         itemsContainer.appendChild(row);
       });
 
+      card.appendChild(summary);
+      card.appendChild(itemsContainer);
       listEl.appendChild(card);
     });
+
+    if (renderedCount === 0) {
+      listEl.innerHTML = '<div class="empty-note-list">Nessun tema o versetto trovato per questa ricerca.</div>';
+    }
   }
 
   // --- PARALLEL "LE MIE NOTE" WINDOW ---
@@ -2167,10 +2205,25 @@
     document.getElementById('btn-close-mobile-notes')?.addEventListener('click', closeMobileDrawers);
     document.getElementById('mobile-backdrop')?.addEventListener('click', closeMobileDrawers);
 
-    // Study panel tabs (Tablet/Desktop)
+    // Study panel tabs (Tablet/Desktop) — clicking the active tab deselects & collapses the panel
     document.querySelectorAll('.study-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
+        const panel = document.getElementById('study-panel');
         const target = btn.dataset.tab;
+        const isAlreadyActive = btn.classList.contains('active') && !panel?.classList.contains('panel-collapsed');
+
+        if (isAlreadyActive) {
+          btn.classList.remove('active');
+          document.querySelectorAll('.study-tab-pane').forEach((p) => p.classList.remove('active'));
+          if (isMobilePhone()) {
+            closeMobileDrawers();
+          } else {
+            panel?.classList.add('panel-collapsed');
+          }
+          return;
+        }
+
+        panel?.classList.remove('panel-collapsed');
         document.querySelectorAll('.study-tab-btn').forEach((b) => b.classList.remove('active'));
         document.querySelectorAll('.study-tab-pane').forEach((p) => p.classList.remove('active'));
         btn.classList.add('active');
@@ -2345,9 +2398,20 @@
       const v = verseQuickTarget || activeVerse;
       hideVerseQuickBar();
       setActiveVerse(v, true);
+      const panel = document.getElementById('study-panel');
       if (isMobilePhone()) {
+        panel?.classList.remove('panel-collapsed');
+        document.querySelector('.study-tab-btn[data-tab="notes"]')?.classList.add('active');
+        document.getElementById('tab-notes')?.classList.add('active');
         openMobileNotesDrawer();
       } else {
+        if (panel?.classList.contains('panel-collapsed') || !document.getElementById('tab-notes')?.classList.contains('active')) {
+          panel?.classList.remove('panel-collapsed');
+          document.querySelectorAll('.study-tab-btn').forEach((b) => b.classList.remove('active'));
+          document.querySelectorAll('.study-tab-pane').forEach((p) => p.classList.remove('active'));
+          document.querySelector('.study-tab-btn[data-tab="notes"]')?.classList.add('active');
+          document.getElementById('tab-notes')?.classList.add('active');
+        }
         document.getElementById('my-note-editor')?.focus();
       }
     });
@@ -2517,6 +2581,18 @@
     document.getElementById('btn-open-symbols-index')?.addEventListener('click', openSymbolsIndexModal);
     document.getElementById('btn-close-symbols-index')?.addEventListener('click', () => {
       document.getElementById('symbols-index-modal')?.classList.remove('open');
+    });
+    document.getElementById('symbols-search-input')?.addEventListener('input', (e) => {
+      symbolsSearchQuery = e.target.value || '';
+      renderSymbolsGroupedIndex();
+    });
+    document.getElementById('btn-symbols-expand-all')?.addEventListener('click', () => {
+      symbolsAllExpanded = true;
+      document.querySelectorAll('#symbols-index-list .symbol-group-card').forEach((el) => { el.open = true; });
+    });
+    document.getElementById('btn-symbols-collapse-all')?.addEventListener('click', () => {
+      symbolsAllExpanded = false;
+      document.querySelectorAll('#symbols-index-list .symbol-group-card').forEach((el) => { el.open = false; });
     });
 
     // Close modals when clicking on backdrop
