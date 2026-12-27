@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.4.7';
+  const APP_VERSION = '1.4.8';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -161,6 +161,146 @@
 
   function highlightKey(version, book, chapter) {
     return `${version}|${book}|${chapter}`;
+  }
+
+  function parseBibleReference(rawInput, defaultBook = currentBook, defaultChapter = currentChapter) {
+    const raw = String(rawInput || '').trim();
+    if (!raw) return null;
+
+    // Only verse number: e.g. "5"
+    if (/^\d+$/.test(raw)) {
+      const verse = parseInt(raw, 10);
+      if (verse < 1) return null;
+      return { book: defaultBook, chapter: Number(defaultChapter) || 1, verse };
+    }
+
+    // Chapter:verse in current book: e.g. "3:16" or "3,16"
+    const cvMatch = raw.match(/^(\d+)\s*[:.,]\s*(\d+)$/);
+    if (cvMatch) {
+      const chapter = parseInt(cvMatch[1], 10);
+      const verse = parseInt(cvMatch[2], 10);
+      if (chapter < 1 || verse < 1) return null;
+      return { book: defaultBook, chapter, verse };
+    }
+
+    // Full reference: e.g. "Giovanni 3:16", "Gv 3:16", "2 Samuele 24:1", "1Cor 13:4"
+    const fullMatch = raw.match(/^(.+?)\s+(\d+)\s*[:.,]\s*(\d+)$/);
+    if (!fullMatch) return null;
+    const rawBook = fullMatch[1].trim().toLowerCase().replace(/\./g, '');
+    const rawBookCompact = rawBook.replace(/\s+/g, '');
+    const chapter = parseInt(fullMatch[2], 10);
+    const verse = parseInt(fullMatch[3], 10);
+    if (chapter < 1 || verse < 1) return null;
+
+    let meta = bookByName.get(rawBook) || bookByName.get(rawBookCompact);
+    if (!meta) {
+      meta = books.find((b) => {
+        const nm = b.name.toLowerCase();
+        const ab = b.abbreviation.toLowerCase();
+        const nmCompact = nm.replace(/\s+/g, '');
+        const abCompact = ab.replace(/\s+/g, '');
+        return nm.startsWith(rawBook) || nmCompact.startsWith(rawBookCompact) || abCompact === rawBookCompact;
+      });
+    }
+    if (!meta) return null;
+    return { book: meta.name, chapter, verse };
+  }
+
+  function moveSymbolToVerse(fromBook, fromChapter, fromVerse, symbolId) {
+    const sym = SYMBOL_BY_ID.get(symbolId);
+    if (!sym) return false;
+    const currentRef = `${fromBook} ${fromChapter}:${fromVerse}`;
+    const label = getSymbolLabel(sym) || 'Senza nome';
+    const input = prompt(
+      `Sposta ${sym.char} ${label} da ${currentRef} a un altro verso\n(es. "5", "3:16" oppure "Giovanni 3:16"):`,
+      currentRef
+    );
+    if (input === null) return false;
+    const dest = parseBibleReference(input, fromBook, fromChapter);
+    if (!dest) {
+      alert('Riferimento non valido. Usa formati come: "5", "3:16" oppure "Giovanni 3:16".');
+      return false;
+    }
+    if (dest.book === fromBook && dest.chapter === Number(fromChapter) && dest.verse === Number(fromVerse)) {
+      return false;
+    }
+
+    // Remove from source
+    const fromKey = noteKey(fromBook, fromChapter, fromVerse);
+    const fromArr = getSymbolsForVerse(fromBook, fromChapter, fromVerse).filter((id) => id !== symbolId);
+    if (fromArr.length > 0) verseSymbols[fromKey] = fromArr;
+    else delete verseSymbols[fromKey];
+
+    // Add to destination (avoid duplicates)
+    const toKey = noteKey(dest.book, dest.chapter, dest.verse);
+    const toArr = getSymbolsForVerse(dest.book, dest.chapter, dest.verse);
+    if (!toArr.includes(symbolId)) toArr.push(symbolId);
+    verseSymbols[toKey] = toArr;
+
+    AB27Storage.setJSON(AB27Storage.KEYS.VERSE_SYMBOLS, verseSymbols);
+    updateSymbolsCountBadge();
+    refreshVerseSymbolsInDOM(fromBook, fromChapter, fromVerse);
+    refreshVerseSymbolsInDOM(dest.book, dest.chapter, dest.verse);
+    AB27DriveSync.notifyLocalChange();
+    return true;
+  }
+
+  function moveActiveNoteToVerse() {
+    const editor = document.getElementById('my-note-editor');
+    if (!editor) return;
+    flushPendingNoteSave();
+
+    const fromBook = editor.dataset.book || currentBook;
+    const fromChapter = Number(editor.dataset.chapter) || currentChapter;
+    const fromVerse = Number(editor.dataset.verse) || activeVerse;
+    const oldKey = activeNoteKey || noteKey(fromBook, fromChapter, fromVerse);
+    const existing = myNotes[oldKey];
+    if (!hasNoteContent(existing)) {
+      alert('Scrivi o seleziona prima una nota salvata da spostare.');
+      return;
+    }
+
+    const currentRef = `${fromBook} ${fromChapter}:${fromVerse}`;
+    const input = prompt(
+      `Sposta questa nota da ${currentRef} a un altro verso\n(es. "5", "3:16" oppure "Giovanni 3:16"):`,
+      currentRef
+    );
+    if (input === null) return;
+    const dest = parseBibleReference(input, fromBook, fromChapter);
+    if (!dest) {
+      alert('Riferimento non valido. Usa formati come: "5", "3:16" oppure "Giovanni 3:16".');
+      return;
+    }
+    if (dest.book === fromBook && dest.chapter === fromChapter && dest.verse === fromVerse) {
+      return;
+    }
+
+    const newKey = createNoteKey(dest.book, dest.chapter, dest.verse);
+    myNotes[newKey] = {
+      ...existing,
+      id: newKey,
+      book: dest.book,
+      chapter: dest.chapter,
+      verse: dest.verse,
+      updatedAt: new Date().toISOString()
+    };
+    delete myNotes[oldKey];
+
+    AB27Storage.setJSON(AB27Storage.KEYS.MY_NOTES, myNotes);
+    AB27DriveSync.notifyLocalChange();
+    updateVerseNoteBadge(fromBook, fromChapter, fromVerse);
+    updateVerseNoteBadge(dest.book, dest.chapter, dest.verse);
+
+    if (dest.book !== currentBook || dest.chapter !== currentChapter) {
+      navigateTo(dest.book, dest.chapter, dest.verse);
+    } else {
+      setActiveVerse(dest.verse, false);
+      document.getElementById(`verse-${dest.verse}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    loadNoteIntoEditor(dest.book, dest.chapter, dest.verse, newKey);
+    renderNotesList();
+    const statusEl = document.getElementById('note-save-status');
+    if (statusEl) statusEl.textContent = `✓ Spostata a ${dest.book} ${dest.chapter}:${dest.verse}`;
   }
 
   function resolveBookMeta(bookNameOrCode) {
@@ -1185,8 +1325,17 @@
             <div style="font-size:0.82rem;font-weight:700;color:var(--accent);">${escapeHtml(ref.book)} ${ref.chapter}:${ref.verse}</div>
             ${snippet ? `<div style="font-size:0.8rem;color:var(--text-muted);margin-top:0.15rem;line-height:1.4;">${escapeHtml(snippet)}</div>` : ''}
           </div>
-          <button type="button" class="btn-icon-sm btn-remove-sym-ref" title="Rimuovi simbolo da questo verso">✕</button>
+          <div style="display:flex;gap:0.15rem;flex-shrink:0;">
+            <button type="button" class="btn-icon-sm btn-move-sym-ref" title="Sposta questo simbolo su un altro verso">✏️</button>
+            <button type="button" class="btn-icon-sm btn-remove-sym-ref" title="Rimuovi simbolo da questo verso">✕</button>
+          </div>
         `;
+        row.querySelector('.btn-move-sym-ref').addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (moveSymbolToVerse(ref.book, ref.chapter, ref.verse, sym.id)) {
+            renderSymbolsGroupedIndex();
+          }
+        });
         row.querySelector('.btn-remove-sym-ref').addEventListener('click', (e) => {
           e.stopPropagation();
           toggleSymbolOnVerse(ref.book, ref.chapter, ref.verse, sym.id);
@@ -2308,6 +2457,7 @@
       scheduleNoteSave();
     });
 
+    document.getElementById('btn-move-note')?.addEventListener('click', moveActiveNoteToVerse);
     document.getElementById('btn-save-note')?.addEventListener('click', () => {
       clearTimeout(noteSaveTimer);
       noteSaveTimer = null;

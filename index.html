@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ABible27 v1.4.7</title>
+  <title>ABible27 v1.4.8</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -1287,8 +1287,11 @@
       <!-- TAB 3: LE MIE NOTE -->
       <div class="study-tab-pane active" id="tab-notes">
         <div class="note-hook-bar">
-          <span>Agganciata a: <span id="note-target-ref">Genesi 1:1</span></span>
-          <label style="display:flex;align-items:center;gap:0.3rem;cursor:pointer;font-size:0.78rem;color:var(--text-muted);">
+          <span style="display:inline-flex;align-items:center;gap:0.25rem;min-width:0;">
+            <span>Agganciata a: <span id="note-target-ref">Genesi 1:1</span></span>
+            <button type="button" id="btn-move-note" class="btn-icon-sm" title="Sposta questa nota su un altro verso" style="padding:0.1rem 0.25rem;font-size:0.78rem;">✏️</button>
+          </span>
+          <label style="display:flex;align-items:center;gap:0.3rem;cursor:pointer;font-size:0.78rem;color:var(--text-muted);flex-shrink:0;">
             <input type="checkbox" id="chk-auto-hook" checked> Aggancio auto
           </label>
         </div>
@@ -1502,7 +1505,7 @@
       </div>
 
       <div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.85rem;">
-        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.4.7</span></div>
+        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.4.8</span></div>
         <div style="margin-top:0.4rem;font-size:0.95rem;">Creatore: <strong>BAM68</strong></div>
         <div style="margin-top:0.35rem;font-size:0.8rem;color:var(--text-muted);">
           Versioni incluse: NR 2006, Nuova Diodati, Riveduta 2020.<br>
