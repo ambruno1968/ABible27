@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ABible27 v1.4.9</title>
+  <title>ABible27 v1.5.0</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -343,13 +343,32 @@
       display: flex;
       align-items: flex-start;
       gap: 0.28rem;
-      padding: 0.24rem 0.2rem;
-      border-radius: 6px;
+      padding: 0.26rem 0.35rem;
+      border-radius: 7px;
+      border-left: 2px solid transparent;
+      transition: background 0.18s ease, border-color 0.18s ease;
     }
 
-    /* Nessuna evidenziazione del verso per la lettura */
+    /* Evidenziazione soffusa del verso con simbolo/tema (indipendente dalla sottolineatura) */
+    .verse.has-theme-symbol {
+      background: rgba(250, 204, 21, 0.08);
+      border-left-color: rgba(250, 204, 21, 0.55);
+    }
+    [data-theme="light"] .verse.has-theme-symbol {
+      background: rgba(202, 138, 4, 0.09);
+      border-left-color: rgba(202, 138, 4, 0.6);
+    }
+
+    /* Segno / focus di lettura soffuso sul verso toccato o raggiunto da segnalibro/nota/tema */
     .verse.active-verse {
-      background: transparent;
+      background: rgba(56, 189, 248, 0.09);
+    }
+    [data-theme="light"] .verse.active-verse {
+      background: rgba(2, 132, 199, 0.09);
+    }
+    .verse.has-theme-symbol.active-verse {
+      background: rgba(56, 189, 248, 0.11);
+      border-left-color: rgba(250, 204, 21, 0.85);
     }
 
     .verse-symbols-wrap {
@@ -1505,7 +1524,7 @@
       </div>
 
       <div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.85rem;">
-        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.4.9</span></div>
+        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.5.0</span></div>
         <div style="margin-top:0.4rem;font-size:0.95rem;">Creatore: <strong>BAM68</strong></div>
         <div style="margin-top:0.35rem;font-size:0.8rem;color:var(--text-muted);">
           Versioni incluse: NR 2006, Nuova Diodati, Riveduta 2020.<br>
@@ -1515,12 +1534,15 @@
 
       <details style="text-align:left;background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.75rem 0.85rem;font-size:0.81rem;line-height:1.5;">
         <summary style="cursor:pointer;font-weight:700;color:var(--accent);">📘 Guida rapida all'utilizzo</summary>
-        <ul style="margin:0.55rem 0 0;padding-left:1.15rem;display:flex;flex-direction:column;gap:0.35rem;color:var(--text-main);">
-          <li><strong>📝 Le mie note:</strong> tocca un versetto (o il simbolo <code>📝</code> ad inizio verso) per scrivere una nota agganciata in automatico. Le note valgono su tutte le traduzioni e puoi cercarle con <code>🔍</code>.</li>
-          <li><strong>🎨 Sottolineatura:</strong> seleziona una parola o frase e premi <em>Sottolinea</em>; tocca una parte sottolineata per rimuoverla.</li>
-          <li><strong>🔖 Segnalibri &amp; Versioni:</strong> dal menu <code>☰</code> aggiungi segnalibri (rinominabili con <code>✏️</code>), cerca nel testo o importa nuove versioni JSON.</li>
-          <li><strong>☁️ Cloud Google Drive:</strong> accedi con Google per salvare e sincronizzare note, sottolineature e segnalibri nella cartella <code>Drive/ABible27</code>.</li>
-          <li><strong>🌐 Dizionario &amp; Commentario (Tablet/PC):</strong> usa i tab laterali per cercare parole/frasi online o leggere Matthew Henry (sostituibile con un JSON personale).</li>
+        <ul style="margin:0.55rem 0 0;padding-left:1.15rem;display:flex;flex-direction:column;gap:0.42rem;color:var(--text-main);">
+          <li><strong>📝 Le mie note:</strong> tocca un versetto e premi <code>📝</code> nel mini-popup (oppure il simbolo <code>📝</code> quando è già presente una nota). Puoi creare <em>più note sullo stesso verso</em>, formattarle (grassetto, corsivo, elenchi, citazioni), cercarle con <code>🔍</code> e <strong>spostarle ad un altro verso</strong> con <code>✏️</code> accanto a <em>Agganciata a</em> (es. <code>5</code>, <code>3:16</code> o <code>Giovanni 3:16</code>). Le note sono ordinate per <strong>libro biblico</strong> e valgono su tutte le traduzioni.</li>
+          <li><strong>🎨 Sottolineature:</strong> seleziona una parola o frase nel testo e premi <em>Sottolinea</em>; tocca una parte sottolineata per rimuoverla. Dal menu <code>☰</code> apri <strong>Indice sottolineature</strong> per filtrare (<em>Tutte</em> o <em>Capitolo corrente</em>), cercare, saltare al verso (cambiando versione se serve) o rimuovere la sottolineatura.</li>
+          <li><strong>🔖 Segnalibri:</strong> dal menu <code>☰</code> premi <em>+ Segna</em> per salvare il verso corrente (rinominabile con <code>✏️</code>). Nel menu laterale compaiono i <strong>3 più recentemente utilizzati</strong>; gli altri sono nel popup <strong>Altri segnalibri</strong> (usarne uno lo riporta tra i primi 3).</li>
+          <li><strong>✝️ Tracciamento temi &amp; Simboli:</strong> tocca un versetto e premi <code>✝️</code> nel mini-popup (o <em>Inserisci</em> nel menu <code>☰</code>) per assegnare uno o più simboli evangelici dalla libreria di <strong>84 icone</strong> (30 con nome predefinito + 54 personalizzabili). Usa <code>✏️</code> su ogni icona per dare o modificare il nome del tema, e <em>Rimuovi</em> per toglierli dal verso. Dal pulsante <strong>🗂️ Temi</strong> apri l'<strong>Indice per Tema</strong> (ordinato A–Z, con ricerca, filtri, <em>▾ Tutti / ▸ Riduci</em>, rinomina <code>✏️</code> e <strong>spostamento del simbolo</strong> ad un altro verso).</li>
+          <li><strong>↩↪ Cronologia &amp; ◄► Capitoli:</strong> i pulsanti <strong>circolari</strong> <code>↩</code> / <code>↪</code> in alto scorrono la cronologia locale; i pulsanti <code>◄</code> / <code>►</code> nella testata del capitolo passano al capitolo precedente o successivo.</li>
+          <li><strong>📑 Schede &amp; Studio:</strong> accedi a <em>Commentario</em> (Matthew Henry), <em>Dizionario Biblico</em>, <em>Note</em> e <em>Dizionario online</em>. Su Tablet/PC clicca la <strong>scheda attiva</strong> per richiuderla in una barra sottile di icone; su smartphone usa il tasto <strong>📑 Schede</strong>.</li>
+          <li><strong>⚙️ Risorse &amp; Importazione:</strong> dal menu a scomparsa in fondo alla barra laterale puoi importare nuove versioni bibliche in JSON.</li>
+          <li><strong>☁️ Cloud Google Drive:</strong> all'accesso parte la sincronizzazione automatica e ogni modifica (note, sottolineature, segnalibri, simboli e nomi dei temi) si sincronizza subito in <code>Drive/ABible27</code>.</li>
         </ul>
       </details>
 

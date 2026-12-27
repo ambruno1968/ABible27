@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.4.9';
+  const APP_VERSION = '1.5.0';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -758,6 +758,7 @@
       if (symWrap) {
         textSpan.prepend(symWrap);
       }
+      vDiv.classList.toggle('has-theme-symbol', assignedIds.length > 0);
 
       vDiv.appendChild(badge);
       vDiv.appendChild(numSpan);
@@ -1083,12 +1084,14 @@
 
   function refreshVerseSymbolsInDOM(book, chapter, verse) {
     if (book !== currentBook || Number(chapter) !== currentChapter) return;
-    const textSpan = document.querySelector(`#verse-${verse} .verse-text`);
+    const vDiv = document.getElementById(`verse-${verse}`);
+    const textSpan = vDiv?.querySelector('.verse-text');
     if (!textSpan) return;
     textSpan.querySelectorAll('.verse-symbols-wrap').forEach((el) => el.remove());
     const ids = getSymbolsForVerse(book, chapter, verse);
     const wrap = renderVerseSymbolsWrap(book, chapter, verse, ids);
     if (wrap) textSpan.prepend(wrap);
+    vDiv.classList.toggle('has-theme-symbol', ids.length > 0);
   }
 
   function toggleSymbolOnVerse(book, chapter, verse, symbolId) {
