@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.4.8';
+  const APP_VERSION = '1.4.9';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -1695,11 +1695,13 @@
     });
 
     entries.sort((a, b) => {
-      if (a.book === b.book && Number(a.chapter) === Number(b.chapter)) {
-        if (Number(a.verse) !== Number(b.verse)) return Number(a.verse) - Number(b.verse);
-        return new Date(a.createdAt || a.updatedAt || 0) - new Date(b.createdAt || b.updatedAt || 0);
-      }
-      return new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0);
+      const ma = resolveBookMeta(a.book)?.code66 || 999;
+      const mb = resolveBookMeta(b.book)?.code66 || 999;
+      if (ma !== mb) return ma - mb;
+      if (a.book !== b.book) return String(a.book).localeCompare(String(b.book), 'it');
+      if (Number(a.chapter) !== Number(b.chapter)) return Number(a.chapter) - Number(b.chapter);
+      if (Number(a.verse) !== Number(b.verse)) return Number(a.verse) - Number(b.verse);
+      return new Date(a.createdAt || a.updatedAt || 0) - new Date(b.createdAt || b.updatedAt || 0);
     });
 
     if (entries.length === 0) {
