@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ABible27 v1.5.5</title>
-  <link rel="manifest" href="manifest.json?v=1.5.5">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1.5.5">
-  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=1.5.5">
-  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=1.5.5">
+  <title>ABible27 v1.5.6</title>
+  <link rel="manifest" href="manifest.json?v=1.5.6">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1.5.6">
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=1.5.6">
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=1.5.6">
   <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -451,19 +451,39 @@
       background: var(--bg-primary);
       border: 1px solid var(--border);
       border-radius: 8px;
-      overflow: hidden;
       flex-shrink: 0;
     }
-    .xref-group-title {
+    .xref-group-card > summary {
+      list-style: none;
+      cursor: pointer;
       background: var(--bg-elevated);
-      padding: 0.35rem 0.65rem;
-      font-size: 0.74rem;
+      padding: 0.42rem 0.65rem;
+      font-size: 0.78rem;
       font-weight: 700;
-      color: var(--text-muted);
-      border-bottom: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 8px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      user-select: none;
+    }
+    .xref-group-card[open] > summary {
+      border-radius: 8px 8px 0 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .xref-group-card > summary::-webkit-details-marker {
+      display: none;
+    }
+    .xref-group-chevron {
+      display: inline-block;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      margin-right: 0.28rem;
+      transition: transform 0.15s ease;
+    }
+    .xref-group-card[open] .xref-group-chevron {
+      transform: rotate(90deg);
+      color: #22c55e;
     }
     .xref-group-list {
       display: flex;
@@ -852,37 +872,58 @@
       z-index: 60;
     }
 
-    /* TINY POPUP ON VERSE SELECTION FOR INSERTING NOTE / SYMBOL */
-    #verse-quick-bar {
-      position: fixed;
-      display: none;
+    /* BARRA FISSA AZIONI VERSO NELLA TESTATA DEL CAPITOLO (0% sovrapposizione sul testo) */
+    .subheader-right-group {
+      display: inline-flex;
       align-items: center;
-      gap: 0.2rem;
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+    #verse-quick-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.14rem;
       background: var(--bg-surface);
-      border: 1px solid var(--accent);
+      border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 0.18rem 0.35rem;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
-      z-index: 55;
-      font-size: 0.75rem;
+      padding: 0.16rem 0.35rem;
+      font-size: 0.76rem;
+      flex-shrink: 0;
     }
     #verse-quick-ref {
       color: var(--accent);
       font-weight: 700;
-      padding: 0 0.25rem;
-      font-size: 0.72rem;
+      padding: 0 0.22rem;
+      font-size: 0.74rem;
+      white-space: nowrap;
     }
     .vq-btn {
       background: transparent;
       border: none;
       color: var(--text-main);
-      padding: 0.2rem 0.38rem;
+      padding: 0.2rem 0.34rem;
       border-radius: 999px;
-      font-size: 0.85rem;
+      font-size: 0.86rem;
       line-height: 1;
     }
     .vq-btn:hover {
       background: var(--bg-elevated);
+    }
+    @media (max-width: 520px) {
+      .reader-subheader {
+        padding: 0.45rem 0.55rem;
+        gap: 0.35rem;
+      }
+      .reader-subheader h1 {
+        font-size: 1rem;
+      }
+      #version-tag {
+        display: none;
+      }
+      .vq-btn {
+        padding: 0.18rem 0.28rem;
+        font-size: 0.84rem;
+      }
     }
 
     /* MODAL */
@@ -1375,7 +1416,15 @@
           <h1 id="current-title">Genesi 1</h1>
           <button type="button" id="btn-next-chap-header" class="btn-secondary subheader-chap-btn" title="Capitolo successivo">►</button>
         </div>
-        <span id="version-tag">NR 2006</span>
+        <div class="subheader-right-group">
+          <div id="verse-quick-bar" role="toolbar" aria-label="Azioni verso attivo">
+            <span id="verse-quick-ref">v.1</span>
+            <button type="button" id="btn-vq-note" class="vq-btn" title="Aggiungi / apri nota">📝</button>
+            <button type="button" id="btn-vq-xref" class="vq-btn" title="Apri riferimenti incrociati">🔗</button>
+            <button type="button" id="btn-vq-symbol" class="vq-btn" title="Inserisci / gestisci simbolo">✝️</button>
+          </div>
+          <span id="version-tag">NR 2006</span>
+        </div>
       </div>
       <div id="reader"></div>
     </main>
@@ -1393,9 +1442,15 @@
 
       <!-- TAB: RIFERIMENTI INCROCIATI -->
       <div class="study-tab-pane" id="tab-xref">
-        <div class="commentary-header-box">
-          <strong id="xref-ref" style="color:#22c55e;font-size:0.92rem;">Genesi 1:1</strong>
-          <span id="xref-summary" style="font-size:0.75rem;color:var(--text-muted);">Riferimenti incrociati per il verso selezionato</span>
+        <div class="commentary-header-box" style="flex-direction:row;align-items:center;justify-content:space-between;gap:0.4rem;">
+          <div style="display:flex;flex-direction:column;gap:0.18rem;min-width:0;">
+            <strong id="xref-ref" style="color:#22c55e;font-size:0.92rem;">Genesi 1:1</strong>
+            <span id="xref-summary" style="font-size:0.75rem;color:var(--text-muted);">Riferimenti incrociati per il verso selezionato</span>
+          </div>
+          <div style="display:flex;gap:0.25rem;flex-shrink:0;">
+            <button type="button" id="btn-xref-expand-all" class="btn-secondary" title="Espandi tutti i gruppi" style="font-size:0.74rem;padding:0.25rem 0.45rem;">▾ Tutti</button>
+            <button type="button" id="btn-xref-collapse-all" class="btn-secondary" title="Riduci tutti i gruppi" style="font-size:0.74rem;padding:0.25rem 0.45rem;">▸ Riduci</button>
+          </div>
         </div>
         <div id="xref-body" style="display:flex;flex-direction:column;gap:0.5rem;padding-bottom:1.25rem;">
           <div class="empty-state">Seleziona un verso per vedere i riferimenti incrociati.</div>
@@ -1507,15 +1562,6 @@
     <button type="button" id="btn-sel-symbol" class="btn-secondary" style="padding:0.3rem 0.6rem;font-size:0.78rem;">✝️ Simbolo</button>
     <button type="button" id="btn-sel-bibdict" class="btn-secondary" style="padding:0.3rem 0.65rem;font-size:0.78rem;">📚 Diz. Biblico</button>
     <button type="button" id="btn-sel-dict" class="btn-secondary" style="padding:0.3rem 0.65rem;font-size:0.78rem;">🌐 Dizionario</button>
-  </div>
-
-  <!-- TINY VERSE QUICK POPUP (INSERIMENTO NOTA / SIMBOLO) -->
-  <div id="verse-quick-bar" role="toolbar" aria-label="Azioni verso">
-    <span id="verse-quick-ref">v.1</span>
-    <button type="button" id="btn-vq-note" class="vq-btn" title="Aggiungi / apri nota">📝</button>
-    <button type="button" id="btn-vq-xref" class="vq-btn" title="Apri riferimenti incrociati">🔗</button>
-    <button type="button" id="btn-vq-symbol" class="vq-btn" title="Inserisci / gestisci simbolo">✝️</button>
-    <button type="button" id="btn-vq-close" class="vq-btn" title="Chiudi" style="color:var(--text-muted);font-size:0.75rem;">✕</button>
   </div>
 
   <!-- HIGHLIGHTS INDEX POPUP -->
@@ -1644,7 +1690,7 @@
       </div>
 
       <div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.85rem;">
-        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.5.5</span></div>
+        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.5.6</span></div>
         <div style="margin-top:0.4rem;font-size:0.95rem;">Creatore: <strong>BAM68</strong></div>
         <div style="margin-top:0.35rem;font-size:0.8rem;color:var(--text-muted);">
           Versioni incluse: NR 2006, Nuova Diodati, Riveduta 2020.<br>
@@ -1670,6 +1716,7 @@
       <details style="text-align:left;background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.75rem 0.85rem;font-size:0.79rem;line-height:1.48;">
         <summary style="cursor:pointer;font-weight:700;color:var(--accent);">📋 Log aggiornamenti (dalla v1.0.0)</summary>
         <div style="margin-top:0.55rem;max-height:210px;overflow-y:auto;padding-right:0.35rem;display:flex;flex-direction:column;gap:0.45rem;scrollbar-width:thin;scrollbar-color:var(--border) var(--bg-primary);">
+          <div><strong>v1.5.6</strong> <span style="color:var(--text-muted);">(28/12/2026)</span> — Azioni rapide del verso spostate nella testata del capitolo (zero sovrapposizione sul testo) e gruppi dei riferimenti incrociati espandibili/richiudibili.</div>
           <div><strong>v1.5.5</strong> <span style="color:var(--text-muted);">(28/12/2026)</span> — Riferimenti incrociati (29.416 versi in 66 JSON lazy), puntino verde indicatore, scheda <em>Rif.</em> dopo Note, guida e log aggiornamenti completi.</div>
           <div><strong>v1.5.4</strong> <span style="color:var(--text-muted);">(28/12/2026)</span> — Cache-busting manifest e icone (any/maskable separati) per forzare l'aggiornamento icona su smartphone.</div>
           <div><strong>v1.5.3</strong> <span style="color:var(--text-muted);">(28/12/2026)</span> — Popup Note/Schede mobile leggermente ristretto per lasciare visibili a sinistra numeri verso, note e simboli.</div>

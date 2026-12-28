@@ -1,10 +1,10 @@
-const CACHE_NAME = 'abible27-v57';
+const CACHE_NAME = 'abible27-v59';
 const APP_SHELL = [
   './',
   './index.html',
-  './manifest.json?v=1.5.5',
-  './icon-192.png?v=1.5.5',
-  './icon-512.png?v=1.5.5',
+  './manifest.json?v=1.5.6',
+  './icon-192.png?v=1.5.6',
+  './icon-512.png?v=1.5.6',
   './data/books.json',
   './data/default_bible.json',
   './data/nuova_diodati.json',

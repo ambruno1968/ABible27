@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.5.5';
+  const APP_VERSION = '1.5.6';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -940,15 +940,22 @@
     }
 
     bodyEl.innerHTML = '';
+    const multiGroup = groups.length > 1;
     groups.forEach((group, gIdx) => {
       if (!Array.isArray(group) || group.length === 0) return;
-      const card = document.createElement('div');
+      const card = document.createElement('details');
       card.className = 'xref-group-card';
+      if (!multiGroup || gIdx === 0) {
+        card.open = true;
+      }
+      const groupTitle = multiGroup
+        ? `Gruppo ${gIdx + 1} · ${gIdx + 1}ª parte`
+        : 'Riferimenti';
       card.innerHTML = `
-        <div class="xref-group-title">
-          <span>Gruppo ${gIdx + 1}</span>
-          <span>${group.length} ${group.length === 1 ? 'verso' : 'versi'}</span>
-        </div>
+        <summary>
+          <span style="display:inline-flex;align-items:center;"><span class="xref-group-chevron">▸</span><span>${groupTitle}</span></span>
+          <span style="font-size:0.73rem;color:var(--text-muted);font-weight:600;">${group.length} ${group.length === 1 ? 'verso' : 'versi'}</span>
+        </summary>
         <div class="xref-group-list"></div>
       `;
       const list = card.querySelector('.xref-group-list');
@@ -989,6 +996,7 @@
 
     updateCommentaryForVerse(currentBook, currentChapter, activeVerse);
     updateXrefForVerse(currentBook, currentChapter, activeVerse);
+    showVerseQuickBar(activeVerse);
   }
 
   // --- UNDERLINING (STESSE CARATTERISTICHE DI ABIBLE26) ---
@@ -2381,27 +2389,15 @@
     if (bar) bar.style.display = 'none';
   }
 
-  let verseQuickTarget = null;
-  function showVerseQuickBar(verseNum, clientX, clientY) {
-    const bar = document.getElementById('verse-quick-bar');
+  let verseQuickTarget = 1;
+  function showVerseQuickBar(verseNum) {
+    verseQuickTarget = Number(verseNum) || activeVerse || 1;
     const refEl = document.getElementById('verse-quick-ref');
-    if (!bar) return;
-    verseQuickTarget = Number(verseNum);
     if (refEl) refEl.textContent = `v.${verseQuickTarget}`;
-    bar.style.display = 'inline-flex';
-
-    const rect = bar.getBoundingClientRect();
-    const width = rect.width || 130;
-    const height = rect.height || 34;
-    const left = Math.min(window.innerWidth - width - 8, Math.max(8, clientX - width / 2));
-    const top = clientY > 96 ? clientY - height - 10 : clientY + 14;
-    bar.style.left = `${left}px`;
-    bar.style.top = `${top}px`;
   }
 
   function hideVerseQuickBar() {
-    const bar = document.getElementById('verse-quick-bar');
-    if (bar) bar.style.display = 'none';
+    // Barra ora fissa nella testata del capitolo: nessuna sovrapposizione sul testo
   }
 
   // --- MOBILE DRAWERS ---
@@ -2723,6 +2719,12 @@
         }
         document.getElementById('my-note-editor')?.focus();
       }
+    });
+    document.getElementById('btn-xref-expand-all')?.addEventListener('click', () => {
+      document.querySelectorAll('#xref-body .xref-group-card').forEach((el) => { el.open = true; });
+    });
+    document.getElementById('btn-xref-collapse-all')?.addEventListener('click', () => {
+      document.querySelectorAll('#xref-body .xref-group-card').forEach((el) => { el.open = false; });
     });
     document.getElementById('btn-vq-xref')?.addEventListener('click', (e) => {
       e.stopPropagation();
