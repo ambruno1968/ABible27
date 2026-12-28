@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.5.9';
+  const APP_VERSION = '1.5.10';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -1401,42 +1401,27 @@
       grid.querySelectorAll('.symbol-chip.drag-over').forEach((el) => el.classList.remove('drag-over'));
     };
 
-    const startDragging = (symId, btn) => {
+    const startDragging = (symId, btn, isTouch = false) => {
       draggingId = symId;
       btn.classList.add('is-dragging');
       grid.style.touchAction = 'none';
+      if (isTouch && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(20); } catch (_) {}
+      }
     };
 
-    const onPointerMove = (e) => {
-      if (activePointerId !== e.pointerId) return;
-      if (!draggingId && pendingId && activeSourceBtn) {
-        const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
-        if (e.pointerType === 'mouse' && dist > 4) {
-          startDragging(pendingId, activeSourceBtn);
-        } else if (e.pointerType !== 'mouse' && dist > 12 && holdTimer) {
-          // User is scrolling the grid on touch before long-press triggered
-          clearTimeout(holdTimer);
-          holdTimer = null;
-          pendingId = null;
-          return;
-        }
-      }
-      if (!draggingId) return;
-      e.preventDefault();
+    const updateDragTarget = (clientX, clientY) => {
       // .is-dragging has pointer-events:none so elementFromPoint hits the target chip underneath
-      const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.symbol-chip');
+      const hit = document.elementFromPoint(clientX, clientY)?.closest?.('.symbol-chip');
       const nextTargetId = hit && grid.contains(hit) ? hit.dataset.symId : null;
-      if (nextTargetId && nextTargetId !== draggingId) {
-        if (nextTargetId !== dragOverId) {
-          grid.querySelectorAll('.symbol-chip.drag-over').forEach((el) => el.classList.remove('drag-over'));
-          dragOverId = nextTargetId;
-          hit.classList.add('drag-over');
-        }
+      if (nextTargetId && nextTargetId !== draggingId && nextTargetId !== dragOverId) {
+        grid.querySelectorAll('.symbol-chip.drag-over').forEach((el) => el.classList.remove('drag-over'));
+        dragOverId = nextTargetId;
+        hit.classList.add('drag-over');
       }
     };
 
-    const onPointerEnd = (e) => {
-      if (activePointerId !== e.pointerId) return;
+    const finishDrag = () => {
       if (holdTimer) {
         clearTimeout(holdTimer);
         holdTimer = null;
@@ -1449,7 +1434,7 @@
         dragOverId = null;
         clearHighlights();
         suppressNextClick = true;
-        setTimeout(() => { suppressNextClick = false; }, 120);
+        setTimeout(() => { suppressNextClick = false; }, 160);
         if (droppedOn && droppedOn !== droppedFrom) {
           moveSymbolOrder(droppedFrom, droppedOn);
           renderSymbolPickerGrid();
@@ -1460,15 +1445,65 @@
       activePointerId = null;
     };
 
+    // Mouse drag (Windows / Mac / Desktop ChromeOS)
+    const onPointerMove = (e) => {
+      if (e.pointerType !== 'mouse' || activePointerId !== e.pointerId) return;
+      if (!draggingId && pendingId && activeSourceBtn) {
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 4) {
+          startDragging(pendingId, activeSourceBtn, false);
+        }
+      }
+      if (!draggingId) return;
+      e.preventDefault();
+      updateDragTarget(e.clientX, e.clientY);
+    };
+
+    const onPointerEnd = (e) => {
+      if (e.pointerType !== 'mouse' || activePointerId !== e.pointerId) return;
+      finishDrag();
+    };
+
+    // Native touch drag (Android / iOS) — passive:false cancels page scroll once drag activates
+    const onTouchMove = (e) => {
+      const touch = e.touches[0];
+      if (!touch) return;
+      if (!draggingId) {
+        if (pendingId && Math.hypot(touch.clientX - startX, touch.clientY - startY) > 12) {
+          // User wants to scroll the grid vertically
+          if (holdTimer) {
+            clearTimeout(holdTimer);
+            holdTimer = null;
+          }
+          pendingId = null;
+          activeSourceBtn = null;
+        }
+        return;
+      }
+      e.preventDefault();
+      updateDragTarget(touch.clientX, touch.clientY);
+    };
+
+    const onTouchEnd = () => {
+      if (pendingId || draggingId) {
+        finishDrag();
+      }
+    };
+
     document.addEventListener('pointermove', onPointerMove, { passive: false });
     document.addEventListener('pointerup', onPointerEnd);
     document.addEventListener('pointercancel', onPointerEnd);
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend', onTouchEnd);
+    document.addEventListener('touchcancel', onTouchEnd);
     symbolDragCleanup = () => {
       if (holdTimer) clearTimeout(holdTimer);
       grid.style.touchAction = '';
       document.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerup', onPointerEnd);
       document.removeEventListener('pointercancel', onPointerEnd);
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', onTouchEnd);
+      document.removeEventListener('touchcancel', onTouchEnd);
     };
 
     grid.innerHTML = '';
@@ -1503,19 +1538,28 @@
 
       btn.addEventListener('pointerdown', (e) => {
         if (e.target.closest('.symbol-edit-btn')) return;
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.pointerType !== 'mouse' || e.button !== 0) return;
         activePointerId = e.pointerId;
         pendingId = sym.id;
         activeSourceBtn = btn;
         startX = e.clientX;
         startY = e.clientY;
-        if (e.pointerType !== 'mouse') {
-          holdTimer = setTimeout(() => {
-            holdTimer = null;
-            if (pendingId === sym.id) startDragging(sym.id, btn);
-          }, 160);
-        }
       });
+
+      btn.addEventListener('touchstart', (e) => {
+        if (e.target.closest('.symbol-edit-btn')) return;
+        const touch = e.touches[0];
+        if (!touch) return;
+        pendingId = sym.id;
+        activeSourceBtn = btn;
+        startX = touch.clientX;
+        startY = touch.clientY;
+        if (holdTimer) clearTimeout(holdTimer);
+        holdTimer = setTimeout(() => {
+          holdTimer = null;
+          if (pendingId === sym.id) startDragging(sym.id, btn, true);
+        }, 150);
+      }, { passive: true });
 
       btn.addEventListener('click', () => {
         if (suppressNextClick) return;
