@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.5.0';
+  const APP_VERSION = '1.5.2';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -1195,9 +1195,9 @@
   }
 
   function renderSymbolsGroupedIndex() {
-    const filterBar = document.getElementById('symbols-filter-bar');
+    const filterSel = document.getElementById('symbols-filter-select');
     const listEl = document.getElementById('symbols-index-list');
-    if (!filterBar || !listEl) return;
+    if (!filterSel || !listEl) return;
 
     const groups = new Map();
     Object.entries(verseSymbols || {}).forEach(([key, ids]) => {
@@ -1233,39 +1233,30 @@
         return la.localeCompare(lb, 'it');
       });
 
-    filterBar.innerHTML = '';
-
-    const allPill = document.createElement('button');
-    allPill.type = 'button';
-    allPill.className = `symbol-filter-pill${symbolsFilterId === 'all' ? ' active' : ''}`;
-    allPill.textContent = `Tutti (${totalAssignments})`;
-    allPill.onclick = () => {
+    if (symbolsFilterId !== 'all' && !groups.has(symbolsFilterId)) {
       symbolsFilterId = 'all';
-      renderSymbolsGroupedIndex();
-    };
-    filterBar.appendChild(allPill);
+    }
+
+    filterSel.innerHTML = '';
+    const allOpt = document.createElement('option');
+    allOpt.value = 'all';
+    allOpt.textContent = `Tutti (${totalAssignments})`;
+    allOpt.selected = symbolsFilterId === 'all';
+    filterSel.appendChild(allOpt);
 
     sortedActiveSymbols.forEach((sym) => {
       const items = groups.get(sym.id);
-      const pill = document.createElement('button');
-      pill.type = 'button';
-      pill.className = `symbol-filter-pill${symbolsFilterId === sym.id ? ' active' : ''}`;
-      const pillLabel = getSymbolLabel(sym) || 'Senza nome';
-      pill.textContent = `${sym.char} ${pillLabel} (${items.length})`;
-      pill.onclick = () => {
-        symbolsFilterId = sym.id;
-        renderSymbolsGroupedIndex();
-      };
-      filterBar.appendChild(pill);
+      const opt = document.createElement('option');
+      opt.value = sym.id;
+      const optLabel = getSymbolLabel(sym) || 'Senza nome';
+      opt.textContent = `${sym.char} ${optLabel} (${items.length})`;
+      opt.selected = symbolsFilterId === sym.id;
+      filterSel.appendChild(opt);
     });
 
     if (totalAssignments === 0) {
       listEl.innerHTML = '<div class="empty-note-list">Nessun tema assegnato. Tocca un versetto e premi ✝️ per inserire un simbolo.</div>';
       return;
-    }
-
-    if (symbolsFilterId !== 'all' && !groups.has(symbolsFilterId)) {
-      symbolsFilterId = 'all';
     }
 
     const q = symbolsSearchQuery.trim().toLowerCase();
@@ -2739,6 +2730,10 @@
     });
     document.getElementById('symbols-search-input')?.addEventListener('input', (e) => {
       symbolsSearchQuery = e.target.value || '';
+      renderSymbolsGroupedIndex();
+    });
+    document.getElementById('symbols-filter-select')?.addEventListener('change', (e) => {
+      symbolsFilterId = e.target.value || 'all';
       renderSymbolsGroupedIndex();
     });
     document.getElementById('btn-symbols-expand-all')?.addEventListener('click', () => {
