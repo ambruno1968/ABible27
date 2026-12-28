@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.5.4';
+  const APP_VERSION = '1.5.5';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -14,7 +14,9 @@
   // --- STATE ---
   let books = [];
   let bookByCode66 = new Map();
+  let bookById = new Map();
   let bookByName = new Map();
+  let xrefCache = new Map(); // bookId -> { "ch:vs": [ [[b,c,v],...], ... ] }
 
   let availableVersions = [];
   let currentVersion = localStorage.getItem(AB27Storage.KEYS.ACTIVE_VERSION) || '';
@@ -384,6 +386,7 @@
       books = await booksRes.json();
       books.forEach((b) => {
         bookByCode66.set(b.code66, b);
+        bookById.set(b.id, b);
         bookByName.set(b.name.toLowerCase(), b);
         bookByName.set(b.abbreviation.toLowerCase(), b);
       });
@@ -741,6 +744,18 @@
       numSpan.className = 'verse-number';
       numSpan.textContent = String(v.verse);
 
+      const xrefDot = document.createElement('button');
+      xrefDot.type = 'button';
+      xrefDot.className = 'verse-xref-dot';
+      xrefDot.style.display = 'none';
+      xrefDot.title = 'Apri riferimenti incrociati';
+      xrefDot.addEventListener('click', (e) => {
+        e.stopPropagation();
+        hideVerseQuickBar();
+        setActiveVerse(v.verse);
+        openXrefTab();
+      });
+
       const textSpan = document.createElement('span');
       textSpan.className = 'verse-text';
       textSpan.dataset.verse = String(v.verse);
@@ -762,6 +777,7 @@
 
       vDiv.appendChild(badge);
       vDiv.appendChild(numSpan);
+      vDiv.appendChild(xrefDot);
       vDiv.appendChild(textSpan);
 
       vDiv.addEventListener('click', (e) => {
@@ -813,6 +829,152 @@
       reader.scrollTop = prevScrollTop;
     }
     renderNotesList();
+    applyXrefDotsForCurrentChapter();
+  }
+
+  function openXrefTab() {
+    const panel = document.getElementById('study-panel');
+    panel?.classList.remove('panel-collapsed');
+    document.querySelectorAll('.study-tab-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.study-tab-pane').forEach((p) => p.classList.remove('active'));
+    document.querySelector('.study-tab-btn[data-tab="xref"]')?.classList.add('active');
+    document.getElementById('tab-xref')?.classList.add('active');
+    if (isMobilePhone()) {
+      openMobileNotesDrawer();
+    }
+    updateXrefForVerse(currentBook, currentChapter, activeVerse);
+  }
+
+  async function ensureXrefLoaded(bookId) {
+    if (!bookId) return {};
+    if (xrefCache.has(bookId)) return xrefCache.get(bookId);
+    try {
+      const res = await fetch(`./data/xref/xr_${bookId}.json`);
+      if (res.ok) {
+        const data = await res.json();
+        xrefCache.set(bookId, data || {});
+        return data || {};
+      }
+    } catch (_) {}
+    xrefCache.set(bookId, {});
+    return {};
+  }
+
+  async function applyXrefDotsForCurrentChapter() {
+    const meta = resolveBookMeta(currentBook);
+    if (!meta) return;
+    const bookAtStart = currentBook;
+    const chapterAtStart = currentChapter;
+    const xrefData = await ensureXrefLoaded(meta.id);
+    if (currentBook !== bookAtStart || currentChapter !== chapterAtStart) return;
+    document.querySelectorAll('#reader .verse').forEach((vDiv) => {
+      const vNum = vDiv.dataset.verse;
+      const dot = vDiv.querySelector('.verse-xref-dot');
+      if (!dot) return;
+      const groups = xrefData[`${chapterAtStart}:${vNum}`];
+      if (Array.isArray(groups) && groups.length > 0) {
+        const count = groups.reduce((sum, g) => sum + (Array.isArray(g) ? g.length : 0), 0);
+        dot.style.display = 'inline-block';
+        dot.title = `${count} riferiment${count === 1 ? 'o' : 'i'} incrociat${count === 1 ? 'o' : 'i'} — clicca per aprire`;
+      } else {
+        dot.style.display = 'none';
+      }
+    });
+  }
+
+  function formatXrefTuple(t) {
+    if (!Array.isArray(t) || t.length < 3) return null;
+    const meta1 = bookById.get(t[0]);
+    if (!meta1) return null;
+    const c1 = t[1];
+    const v1 = t[2];
+    if (t.length >= 6) {
+      const c2 = t[4];
+      const v2 = t[5];
+      if (t[0] === t[3]) {
+        if (c1 === c2) {
+          return { book: meta1.name, chapter: c1, verse: v1, label: `${meta1.name} ${c1}:${v1}-${v2}` };
+        }
+        return { book: meta1.name, chapter: c1, verse: v1, label: `${meta1.name} ${c1}:${v1} – ${c2}:${v2}` };
+      }
+      const meta2 = bookById.get(t[3]);
+      return {
+        book: meta1.name,
+        chapter: c1,
+        verse: v1,
+        label: meta2 ? `${meta1.name} ${c1}:${v1} – ${meta2.name} ${c2}:${v2}` : `${meta1.name} ${c1}:${v1}`
+      };
+    }
+    return { book: meta1.name, chapter: c1, verse: v1, label: `${meta1.name} ${c1}:${v1}` };
+  }
+
+  async function updateXrefForVerse(bookName, chapter, verse) {
+    const refEl = document.getElementById('xref-ref');
+    const sumEl = document.getElementById('xref-summary');
+    const bodyEl = document.getElementById('xref-body');
+    if (!refEl || !bodyEl) return;
+
+    refEl.textContent = `${bookName} ${chapter}:${verse}`;
+    const meta = resolveBookMeta(bookName);
+    if (!meta) {
+      if (sumEl) sumEl.textContent = '';
+      bodyEl.innerHTML = '<div class="empty-state">Libro non trovato.</div>';
+      return;
+    }
+
+    const xrefData = await ensureXrefLoaded(meta.id);
+    if (currentBook !== bookName || Number(currentChapter) !== Number(chapter) || Number(activeVerse) !== Number(verse)) {
+      return;
+    }
+
+    const groups = xrefData[`${chapter}:${verse}`];
+    if (!Array.isArray(groups) || groups.length === 0) {
+      if (sumEl) sumEl.textContent = 'Nessun riferimento incrociato';
+      bodyEl.innerHTML = '<div class="empty-state">Nessun riferimento incrociato disponibile per questo versetto.</div>';
+      return;
+    }
+
+    const totalRefs = groups.reduce((sum, g) => sum + (Array.isArray(g) ? g.length : 0), 0);
+    if (sumEl) {
+      sumEl.textContent = `${totalRefs} riferiment${totalRefs === 1 ? 'o' : 'i'} in ${groups.length} grupp${groups.length === 1 ? 'o' : 'i'}`;
+    }
+
+    bodyEl.innerHTML = '';
+    groups.forEach((group, gIdx) => {
+      if (!Array.isArray(group) || group.length === 0) return;
+      const card = document.createElement('div');
+      card.className = 'xref-group-card';
+      card.innerHTML = `
+        <div class="xref-group-title">
+          <span>Gruppo ${gIdx + 1}</span>
+          <span>${group.length} ${group.length === 1 ? 'verso' : 'versi'}</span>
+        </div>
+        <div class="xref-group-list"></div>
+      `;
+      const list = card.querySelector('.xref-group-list');
+
+      group.forEach((tuple) => {
+        const info = formatXrefTuple(tuple);
+        if (!info) return;
+        const vObj = currentVerses.find((v) => v.book_name === info.book && v.chapter === info.chapter && v.verse === info.verse);
+        const snippet = vObj ? vObj.text.slice(0, 125) + (vObj.text.length > 125 ? '…' : '') : '';
+        const item = document.createElement('div');
+        item.className = 'xref-item';
+        item.innerHTML = `
+          <div class="xref-item-ref">🔗 ${escapeHtml(info.label)}</div>
+          ${snippet ? `<div class="xref-item-preview">${escapeHtml(snippet)}</div>` : ''}
+        `;
+        item.addEventListener('click', () => {
+          navigateTo(info.book, info.chapter, info.verse);
+          if (isMobilePhone()) {
+            closeMobileDrawers();
+          }
+        });
+        list.appendChild(item);
+      });
+
+      bodyEl.appendChild(card);
+    });
   }
 
   function setActiveVerse(verseNum, forceHook = false) {
@@ -826,6 +988,7 @@
     }
 
     updateCommentaryForVerse(currentBook, currentChapter, activeVerse);
+    updateXrefForVerse(currentBook, currentChapter, activeVerse);
   }
 
   // --- UNDERLINING (STESSE CARATTERISTICHE DI ABIBLE26) ---
@@ -2560,6 +2723,13 @@
         }
         document.getElementById('my-note-editor')?.focus();
       }
+    });
+    document.getElementById('btn-vq-xref')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const v = verseQuickTarget || activeVerse;
+      hideVerseQuickBar();
+      setActiveVerse(v);
+      openXrefTab();
     });
     document.getElementById('btn-vq-symbol')?.addEventListener('click', (e) => {
       e.stopPropagation();

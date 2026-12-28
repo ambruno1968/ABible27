@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ABible27 v1.5.4</title>
-  <link rel="manifest" href="manifest.json?v=1.5.4">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1.5.4">
-  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=1.5.4">
-  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=1.5.4">
+  <title>ABible27 v1.5.5</title>
+  <link rel="manifest" href="manifest.json?v=1.5.5">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1.5.5">
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=1.5.5">
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=1.5.5">
   <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -423,6 +423,78 @@
       user-select: none;
       margin-top: 0.15rem;
       flex-shrink: 0;
+      position: relative;
+    }
+
+    /* Puntino colorato discreto per indicare presenza di riferimenti incrociati */
+    .verse-xref-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #22c55e;
+      border: none;
+      padding: 0;
+      margin-top: 0.58rem;
+      margin-left: -0.06rem;
+      margin-right: 0.06rem;
+      flex-shrink: 0;
+      cursor: pointer;
+      opacity: 0.85;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .verse-xref-dot:hover {
+      opacity: 1;
+      transform: scale(1.45);
+    }
+
+    .xref-group-card {
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .xref-group-title {
+      background: var(--bg-elevated);
+      padding: 0.35rem 0.65rem;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .xref-group-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.32rem;
+      padding: 0.45rem;
+    }
+    .xref-item {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.4rem 0.58rem;
+      cursor: pointer;
+      text-align: left;
+    }
+    .xref-item:hover {
+      border-color: var(--accent);
+    }
+    .xref-item-ref {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #22c55e;
+    }
+    [data-theme="light"] .xref-item-ref {
+      color: #15803d;
+    }
+    .xref-item-preview {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 0.12rem;
+      line-height: 1.4;
     }
 
     .verse-text {
@@ -1311,11 +1383,23 @@
     <!-- RIGHT PARALLEL WINDOW: LE MIE NOTE (always visible on Tablet; drawer on Phone) -->
     <aside id="study-panel">
       <div class="study-tabs">
-        <button type="button" class="study-tab-btn" data-tab="commentary">📖 Commentario</button>
-        <button type="button" class="study-tab-btn" data-tab="bibdict">📚 Diz. Biblico</button>
         <button type="button" class="study-tab-btn active" data-tab="notes">📝 Note</button>
+        <button type="button" class="study-tab-btn" data-tab="xref">🔗 Rif.</button>
+        <button type="button" class="study-tab-btn" data-tab="bibdict">📚 Diz. Biblico</button>
         <button type="button" class="study-tab-btn" data-tab="dictionary">🌐 Dizionario</button>
+        <button type="button" class="study-tab-btn" data-tab="commentary">📖 Commentario</button>
         <button type="button" id="btn-close-mobile-notes" class="btn-icon-sm mobile-only" style="padding:0.5rem 0.7rem;font-size:1rem;">✕</button>
+      </div>
+
+      <!-- TAB: RIFERIMENTI INCROCIATI -->
+      <div class="study-tab-pane" id="tab-xref">
+        <div class="commentary-header-box">
+          <strong id="xref-ref" style="color:#22c55e;font-size:0.92rem;">Genesi 1:1</strong>
+          <span id="xref-summary" style="font-size:0.75rem;color:var(--text-muted);">Riferimenti incrociati per il verso selezionato</span>
+        </div>
+        <div id="xref-body" style="display:flex;flex-direction:column;gap:0.5rem;padding-bottom:1.25rem;">
+          <div class="empty-state">Seleziona un verso per vedere i riferimenti incrociati.</div>
+        </div>
       </div>
 
       <!-- TAB 1: COMMENTARIO MATTHEW HENRY / SOSTITUTO -->
@@ -1429,6 +1513,7 @@
   <div id="verse-quick-bar" role="toolbar" aria-label="Azioni verso">
     <span id="verse-quick-ref">v.1</span>
     <button type="button" id="btn-vq-note" class="vq-btn" title="Aggiungi / apri nota">📝</button>
+    <button type="button" id="btn-vq-xref" class="vq-btn" title="Apri riferimenti incrociati">🔗</button>
     <button type="button" id="btn-vq-symbol" class="vq-btn" title="Inserisci / gestisci simbolo">✝️</button>
     <button type="button" id="btn-vq-close" class="vq-btn" title="Chiudi" style="color:var(--text-muted);font-size:0.75rem;">✕</button>
   </div>
@@ -1559,7 +1644,7 @@
       </div>
 
       <div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.85rem;">
-        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.5.4</span></div>
+        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.5.5</span></div>
         <div style="margin-top:0.4rem;font-size:0.95rem;">Creatore: <strong>BAM68</strong></div>
         <div style="margin-top:0.35rem;font-size:0.8rem;color:var(--text-muted);">
           Versioni incluse: NR 2006, Nuova Diodati, Riveduta 2020.<br>
@@ -1570,15 +1655,55 @@
       <details style="text-align:left;background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.75rem 0.85rem;font-size:0.81rem;line-height:1.5;">
         <summary style="cursor:pointer;font-weight:700;color:var(--accent);">📘 Guida rapida all'utilizzo</summary>
         <ul style="margin:0.55rem 0 0;padding-left:1.15rem;display:flex;flex-direction:column;gap:0.42rem;color:var(--text-main);">
-          <li><strong>📝 Le mie note:</strong> tocca un versetto e premi <code>📝</code> nel mini-popup (oppure il simbolo <code>📝</code> quando è già presente una nota). Puoi creare <em>più note sullo stesso verso</em>, formattarle (grassetto, corsivo, elenchi, citazioni), cercarle con <code>🔍</code> e <strong>spostarle ad un altro verso</strong> con <code>✏️</code> accanto a <em>Agganciata a</em> (es. <code>5</code>, <code>3:16</code> o <code>Giovanni 3:16</code>). Le note sono ordinate per <strong>libro biblico</strong> e valgono su tutte le traduzioni.</li>
-          <li><strong>🎨 Sottolineature:</strong> seleziona una parola o frase nel testo e premi <em>Sottolinea</em>; tocca una parte sottolineata per rimuoverla. Dal menu <code>☰</code> apri <strong>Indice sottolineature</strong> per filtrare (<em>Tutte</em> o <em>Capitolo corrente</em>), cercare, saltare al verso (cambiando versione se serve) o rimuovere la sottolineatura.</li>
-          <li><strong>🔖 Segnalibri:</strong> dal menu <code>☰</code> premi <em>+ Segna</em> per salvare il verso corrente (rinominabile con <code>✏️</code>). Nel menu laterale compaiono i <strong>3 più recentemente utilizzati</strong>; gli altri sono nel popup <strong>Altri segnalibri</strong> (usarne uno lo riporta tra i primi 3).</li>
-          <li><strong>✝️ Tracciamento temi &amp; Simboli:</strong> tocca un versetto e premi <code>✝️</code> nel mini-popup (o <em>Inserisci</em> nel menu <code>☰</code>) per assegnare uno o più simboli evangelici dalla libreria di <strong>84 icone</strong> (30 con nome predefinito + 54 personalizzabili). Usa <code>✏️</code> su ogni icona per dare o modificare il nome del tema, e <em>Rimuovi</em> per toglierli dal verso. Dal pulsante <strong>🗂️ Temi</strong> apri l'<strong>Indice per Tema</strong> (ordinato A–Z, con ricerca, filtri, <em>▾ Tutti / ▸ Riduci</em>, rinomina <code>✏️</code> e <strong>spostamento del simbolo</strong> ad un altro verso).</li>
-          <li><strong>↩↪ Cronologia &amp; ◄► Capitoli:</strong> i pulsanti <strong>circolari</strong> <code>↩</code> / <code>↪</code> in alto scorrono la cronologia locale; i pulsanti <code>◄</code> / <code>►</code> nella testata del capitolo passano al capitolo precedente o successivo.</li>
-          <li><strong>📑 Schede &amp; Studio:</strong> accedi a <em>Commentario</em> (Matthew Henry), <em>Dizionario Biblico</em>, <em>Note</em> e <em>Dizionario online</em>. Su Tablet/PC clicca la <strong>scheda attiva</strong> per richiuderla in una barra sottile di icone; su smartphone usa il tasto <strong>📑 Schede</strong>.</li>
-          <li><strong>⚙️ Risorse &amp; Importazione:</strong> dal menu a scomparsa in fondo alla barra laterale puoi importare nuove versioni bibliche in JSON.</li>
-          <li><strong>☁️ Cloud Google Drive:</strong> all'accesso parte la sincronizzazione automatica e ogni modifica (note, sottolineature, segnalibri, simboli e nomi dei temi) si sincronizza subito in <code>Drive/ABible27</code>.</li>
+          <li><strong>📝 Le mie note:</strong> tocca un versetto e premi <code>📝</code> nel mini-popup (oppure l'icona <code>📝</code> già presente). Supporta <em>più note per verso</em>, formattazione, ricerca <code>🔍</code> e <strong>spostamento ad altro verso</strong> con <code>✏️</code> accanto a <em>Agganciata a</em> (es. <code>5</code>, <code>3:16</code> o <code>Giovanni 3:16</code>). Le note sono ordinate per <strong>libro biblico</strong> e valgono su tutte le traduzioni.</li>
+          <li><strong>🔗 Riferimenti incrociati:</strong> un discreto <strong>puntino verde</strong> accanto al numero del verso indica che esistono riferimenti. Tocca il puntino (o <code>🔗</code> nel mini-popup) per aprire la scheda <strong>Rif.</strong> subito dopo Note, raggruppata per tema con anteprima del testo e salto diretto (torna indietro con <code>↩</code>).</li>
+          <li><strong>🎨 Sottolineature:</strong> seleziona una parola o frase e premi <em>Sottolinea</em>; tocca una parte sottolineata per rimuoverla. Dal menu <code>☰</code> apri <strong>Indice sottolineature</strong> per filtrare (<em>Tutte</em> / <em>Capitolo corrente</em>), cercare, saltare al verso (cambiando versione se serve) o rimuovere.</li>
+          <li><strong>🔖 Segnalibri:</strong> dal menu <code>☰</code> premi <em>+ Segna</em> (rinominabile con <code>✏️</code>). Nel menu laterale compaiono i <strong>3 più recentemente utilizzati</strong>; gli altri sono nel popup <strong>Altri segnalibri</strong>.</li>
+          <li><strong>✝️ Tracciamento temi &amp; Simboli:</strong> tocca un versetto e premi <code>✝️</code> nel mini-popup (o <em>Inserisci</em> nel menu <code>☰</code>) per scegliere tra <strong>84 icone evangeliche</strong> (30 con nome + 54 personalizzabili). Usa <code>✏️</code> per rinominare ogni tema e <em>Rimuovi</em> per togliere i simboli. I versi con tema mostrano una <strong>lieve evidenziazione dorata</strong>. Da <strong>🗂️ Temi</strong> apri l'<strong>Indice per Tema</strong> (ordinato A–Z, barra unica con ricerca, <strong>casella a cascata</strong>, <em>▾/▸</em>, rinomina <code>✏️</code> e <strong>spostamento</strong> ad altro verso).</li>
+          <li><strong>🔎 Focus di lettura &amp; Navigazione:</strong> il verso toccato o raggiunto da segnalibro, nota, tema o riferimento mostra una <strong>soffusa evidenziazione azzurra</strong>. I tasti circolari <code>↩</code> / <code>↪</code> in alto scorrono la cronologia locale; <code>◄</code> / <code>►</code> in testata cambiano capitolo.</li>
+          <li><strong>📑 Schede &amp; Studio:</strong> ordine schede: <em>Note</em> · <em>Rif.</em> · <em>Diz. Biblico</em> · <em>Dizionario</em> · <em>Commentario</em> (Matthew Henry). Su Tablet/PC clicca la <strong>scheda attiva</strong> per richiuderla in una barra sottile; su smartphone il tasto <strong>📑 Schede</strong> apre un popup che lascia visibili a sinistra numeri verso, note e simboli.</li>
+          <li><strong>⚙️ Risorse &amp; Importazione:</strong> menu a scomparsa in fondo alla barra laterale per importare nuove versioni bibliche JSON.</li>
+          <li><strong>☁️ Cloud Google Drive:</strong> sincronizzazione automatica all'accesso e immediata ad ogni modifica (note, sottolineature, segnalibri, simboli e nomi temi) in <code>Drive/ABible27</code>.</li>
         </ul>
+      </details>
+
+      <details style="text-align:left;background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.75rem 0.85rem;font-size:0.79rem;line-height:1.48;">
+        <summary style="cursor:pointer;font-weight:700;color:var(--accent);">📋 Log aggiornamenti (dalla v1.0.0)</summary>
+        <div style="margin-top:0.55rem;max-height:210px;overflow-y:auto;padding-right:0.35rem;display:flex;flex-direction:column;gap:0.45rem;scrollbar-width:thin;scrollbar-color:var(--border) var(--bg-primary);">
+          <div><strong>v1.5.5</strong> <span style="color:var(--text-muted);">(28/12/2026)</span> — Riferimenti incrociati (29.416 versi in 66 JSON lazy), puntino verde indicatore, scheda <em>Rif.</em> dopo Note, guida e log aggiornamenti completi.</div>
+          <div><strong>v1.5.4</strong> <span style="color:var(--text-muted);">(28/12/2026)</span> — Cache-busting manifest e icone (any/maskable separati) per forzare l'aggiornamento icona su smartphone.</div>
+          <div><strong>v1.5.3</strong> <span style="color:var(--text-muted);">(28/12/2026)</span> — Popup Note/Schede mobile leggermente ristretto per lasciare visibili a sinistra numeri verso, note e simboli.</div>
+          <div><strong>v1.5.2</strong> <span style="color:var(--text-muted);">(28/12/2026)</span> — Filtro <em>Indice per Tema</em> a cascata su una sola riga e popup Note/Schede a schermo quasi intero su smartphone.</div>
+          <div><strong>v1.5.0</strong> <span style="color:var(--text-muted);">(27/12/2026)</span> — Guida rapida aggiornata, evidenziazione soffusa per focus di lettura e per versi con simbolo/tema (rollback di v1.5.1).</div>
+          <div><strong>v1.4.9</strong> <span style="color:var(--text-muted);">(27/12/2026)</span> — Note ordinate per libro biblico (Genesi → Apocalisse, capitolo, verso).</div>
+          <div><strong>v1.4.8</strong> <span style="color:var(--text-muted);">(27/12/2026)</span> — Spostamento di note e simboli/temi ad un altro verso tramite <code>✏️</code> (edit riferimento).</div>
+          <div><strong>v1.4.7</strong> <span style="color:var(--text-muted);">(27/12/2026)</span> — <em>Indice per Tema</em> riorganizzato con scrollbar, tasto mobile <em>Schede</em> e schede richiudibili su Tablet/PC.</div>
+          <div><strong>v1.4.6</strong> <span style="color:var(--text-muted);">(26/12/2026)</span> — Tasti circolari <code>↩</code>/<code>↪</code> in testata per cronologia locale (50 voci).</div>
+          <div><strong>v1.4.5</strong> <span style="color:var(--text-muted);">(26/12/2026)</span> — Sezione rinominata <em>Tracciamento temi</em>; sync automatico all'accesso Cloud e immediato ad ogni modifica.</div>
+          <div><strong>v1.4.4</strong> <span style="color:var(--text-muted);">(26/12/2026)</span> — Porta locale <code>4127</code>, identità PWA univoca e +54 simboli evangelici senza nome editabili (84 totali).</div>
+          <div><strong>v1.4.3</strong> <span style="color:var(--text-muted);">(25/12/2026)</span> — Rimossi menu import commentario/dizionario e fix cache network-first per il commentario.</div>
+          <div><strong>v1.4.2</strong> <span style="color:var(--text-muted);">(25/12/2026)</span> — Nuova icona app (Bibbia con croce e luce) e commentario Matthew Henry ripulito da codici e caratteri di controllo.</div>
+          <div><strong>v1.4.1</strong> <span style="color:var(--text-muted);">(25/12/2026)</span> — Temi rinominabili, testo biblico allargato con mini-popup rapido sul verso e pulsante <em>Temi</em>.</div>
+          <div><strong>v1.4.0</strong> <span style="color:var(--text-muted);">(25/12/2026)</span> — Indice sottolineature in popup, segnalibri top 3 + popup, 30 simboli evangelici pentecostali, nav capitoli in testata, menu <em>Risorse &amp; Importazione</em> e QR/start_url senza <code>index.html</code>.</div>
+          <div><strong>v1.3.6</strong> <span style="color:var(--text-muted);">(18/12/2026)</span> — Barra selezione mobile ancorata sopra la barra inferiore.</div>
+          <div><strong>v1.3.5</strong> <span style="color:var(--text-muted);">(18/12/2026)</span> — Sincronizzazione finale obbligatoria Drive in chiusura app.</div>
+          <div><strong>v1.3.4</strong> <span style="color:var(--text-muted);">(18/12/2026)</span> — Sync automatico all'avvio, ogni minuto e su modifiche locali.</div>
+          <div><strong>v1.3.3</strong> <span style="color:var(--text-muted);">(18/12/2026)</span> — Sync Drive con priorità Cloud e rinnovo silenzioso token OAuth.</div>
+          <div><strong>v1.3.2</strong> <span style="color:var(--text-muted);">(17/12/2026)</span> — Riordino schede studio, drawer destro e ricerca contestuale su mobile.</div>
+          <div><strong>v1.3.1</strong> <span style="color:var(--text-muted);">(17/12/2026)</span> — Fix lock aggiornamento IndexedDB e binding UI anticipato.</div>
+          <div><strong>v1.3.0</strong> <span style="color:var(--text-muted);">(17/12/2026)</span> — Aggiunta <em>Enciclopedia biblica</em> come Dizionario Biblico.</div>
+          <div><strong>v1.2.8</strong> <span style="color:var(--text-muted);">(17/12/2026)</span> — Nome manifest senza numero versione per coerenza titolo PWA.</div>
+          <div><strong>v1.2.7</strong> <span style="color:var(--text-muted);">(17/12/2026)</span> — Aggiornamento automatico forzato del Service Worker PWA.</div>
+          <div><strong>v1.2.6</strong> <span style="color:var(--text-muted);">(17/12/2026)</span> — Guida rapida nei Crediti e tasto sottolineatura contestuale su mobile.</div>
+          <div><strong>v1.2.5</strong> <span style="color:var(--text-muted);">(17/12/2026)</span> — Fix selezione testo touch e sottolineatura su Android.</div>
+          <div><strong>v1.2.4</strong> <span style="color:var(--text-muted);">(17/12/2026)</span> — Sessione Google Drive persistente e stato account sul tasto Cloud.</div>
+          <div><strong>v1.2.3</strong> <span style="color:var(--text-muted);">(17/12/2026)</span> — Barra titolo semplificata con solo nome app e versione.</div>
+          <div><strong>v1.2.2</strong> <span style="color:var(--text-muted);">(17/12/2026)</span> — File di sincronizzazione salvato nella cartella <code>Drive/ABible27</code>.</div>
+          <div><strong>v1.2.1</strong> <span style="color:var(--text-muted);">(17/12/2026)</span> — Client ID Google OAuth integrato per accesso Drive rapido.</div>
+          <div><strong>v1.2.0</strong> <span style="color:var(--text-muted);">(17/12/2026)</span> — Ricerca nelle note, segnalibri rinominabili e barra inferiore mobile.</div>
+          <div><strong>v1.1.0</strong> <span style="color:var(--text-muted);">(17/12/2026)</span> — Aggiunte Nuova Diodati, Riveduta 2020, Crediti (BAM68) e QR Code.</div>
+          <div><strong>v1.0.0</strong> <span style="color:var(--text-muted);">(17/12/2026)</span> — Rilascio iniziale PWA ABible27 con Nuova Riveduta 2006, Note e Matthew Henry.</div>
+        </div>
       </details>
 
       <div style="display:flex;flex-direction:column;align-items:center;gap:0.5rem;">
