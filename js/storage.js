@@ -21,6 +21,7 @@ const AB27Storage = (() => {
     BOOKMARKS: 'ABible27_bookmarks',
     VERSE_SYMBOLS: 'ABible27_verseSymbols',
     SYMBOL_LABELS: 'ABible27_symbolLabels',
+    SYMBOL_ORDER: 'ABible27_symbolOrder',
     NAV_HISTORY: 'ABible27_navHistory',
     AUTO_HOOK: 'ABible27_autoHookNotes',
     CLIENT_ID: 'ABible27_google_clientId',

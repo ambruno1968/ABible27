@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.5.7';
+  const APP_VERSION = '1.5.8';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -124,6 +124,7 @@
   let bookmarks = AB27Storage.getJSON(AB27Storage.KEYS.BOOKMARKS, []);
   let verseSymbols = AB27Storage.getJSON(AB27Storage.KEYS.VERSE_SYMBOLS, {});
   let symbolLabels = AB27Storage.getJSON(AB27Storage.KEYS.SYMBOL_LABELS, {});
+  let symbolOrder = AB27Storage.getJSON(AB27Storage.KEYS.SYMBOL_ORDER, []);
 
   let commentaryCache = new Map(); // bookId -> entries[]
   let customCommentary = null;     // { name, entries }
@@ -1306,20 +1307,140 @@
     document.getElementById('symbol-picker-modal')?.classList.add('open');
   }
 
+  function getOrderedSymbols() {
+    const order = Array.isArray(symbolOrder) ? symbolOrder : [];
+    const seen = new Set();
+    const out = [];
+    order.forEach((id) => {
+      const sym = SYMBOL_BY_ID.get(id);
+      if (sym && !seen.has(id)) {
+        seen.add(id);
+        out.push(sym);
+      }
+    });
+    RELIGIOUS_SYMBOLS.forEach((sym) => {
+      if (!seen.has(sym.id)) out.push(sym);
+    });
+    return out;
+  }
+
+  function moveSymbolOrder(draggedId, targetId) {
+    if (!draggedId || !targetId || draggedId === targetId) return;
+    const ids = getOrderedSymbols().map((s) => s.id);
+    const fromIdx = ids.indexOf(draggedId);
+    const toIdx = ids.indexOf(targetId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    ids.splice(fromIdx, 1);
+    ids.splice(toIdx, 0, draggedId);
+    symbolOrder = ids;
+    AB27Storage.setJSON(AB27Storage.KEYS.SYMBOL_ORDER, symbolOrder);
+    AB27DriveSync.notifyLocalChange();
+  }
+
+  let symbolDragCleanup = null;
   function renderSymbolPickerGrid() {
     const grid = document.getElementById('symbol-picker-grid');
     const clearBtn = document.getElementById('btn-clear-verse-symbols');
     if (!grid || !symbolPickerTarget) return;
+    if (symbolDragCleanup) {
+      symbolDragCleanup();
+      symbolDragCleanup = null;
+    }
+
     const assigned = new Set(getSymbolsForVerse(symbolPickerTarget.book, symbolPickerTarget.chapter, symbolPickerTarget.verse));
     if (clearBtn) {
       clearBtn.style.display = assigned.size > 0 ? 'inline-flex' : 'none';
       clearBtn.textContent = assigned.size > 1 ? `🗑️ Rimuovi tutti (${assigned.size})` : '🗑️ Rimuovi';
     }
+
+    let draggingId = null;
+    let dragOverId = null;
+    let suppressNextClick = false;
+    let holdTimer = null;
+    let startX = 0;
+    let startY = 0;
+    let activePointerId = null;
+    let pendingId = null;
+    let activeSourceBtn = null;
+
+    const clearHighlights = () => {
+      grid.querySelectorAll('.symbol-chip.is-dragging').forEach((el) => el.classList.remove('is-dragging'));
+      grid.querySelectorAll('.symbol-chip.drag-over').forEach((el) => el.classList.remove('drag-over'));
+    };
+
+    const startDragging = (symId, btn) => {
+      draggingId = symId;
+      btn.classList.add('is-dragging');
+      grid.style.touchAction = 'none';
+    };
+
+    const onPointerMove = (e) => {
+      if (activePointerId !== e.pointerId) return;
+      if (!draggingId && pendingId && activeSourceBtn) {
+        const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
+        if (e.pointerType === 'mouse' && dist > 6) {
+          startDragging(pendingId, activeSourceBtn);
+        } else if (e.pointerType !== 'mouse' && dist > 10 && holdTimer) {
+          // User is scrolling the grid on touch before long-press triggered
+          clearTimeout(holdTimer);
+          holdTimer = null;
+          pendingId = null;
+          return;
+        }
+      }
+      if (!draggingId) return;
+      e.preventDefault();
+      const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.symbol-chip');
+      const nextTargetId = hit && grid.contains(hit) ? hit.dataset.symId : null;
+      if (nextTargetId !== dragOverId) {
+        grid.querySelectorAll('.symbol-chip.drag-over').forEach((el) => el.classList.remove('drag-over'));
+        dragOverId = nextTargetId && nextTargetId !== draggingId ? nextTargetId : null;
+        if (dragOverId && hit) hit.classList.add('drag-over');
+      }
+    };
+
+    const onPointerEnd = (e) => {
+      if (activePointerId !== e.pointerId) return;
+      if (holdTimer) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+      grid.style.touchAction = '';
+      if (draggingId) {
+        const droppedFrom = draggingId;
+        const droppedOn = dragOverId;
+        draggingId = null;
+        dragOverId = null;
+        clearHighlights();
+        suppressNextClick = true;
+        setTimeout(() => { suppressNextClick = false; }, 120);
+        if (droppedOn && droppedOn !== droppedFrom) {
+          moveSymbolOrder(droppedFrom, droppedOn);
+          renderSymbolPickerGrid();
+        }
+      }
+      pendingId = null;
+      activeSourceBtn = null;
+      activePointerId = null;
+    };
+
+    document.addEventListener('pointermove', onPointerMove, { passive: false });
+    document.addEventListener('pointerup', onPointerEnd);
+    document.addEventListener('pointercancel', onPointerEnd);
+    symbolDragCleanup = () => {
+      if (holdTimer) clearTimeout(holdTimer);
+      grid.style.touchAction = '';
+      document.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('pointerup', onPointerEnd);
+      document.removeEventListener('pointercancel', onPointerEnd);
+    };
+
     grid.innerHTML = '';
-    RELIGIOUS_SYMBOLS.forEach((sym) => {
+    getOrderedSymbols().forEach((sym) => {
       const label = getSymbolLabel(sym);
       const btn = document.createElement('button');
       btn.type = 'button';
+      btn.dataset.symId = sym.id;
       btn.className = `symbol-chip${assigned.has(sym.id) ? ' selected' : ''}`;
       btn.innerHTML = label
         ? `<span class="sym-glyph">${sym.char}</span><span>${escapeHtml(label)}</span>`
@@ -1342,7 +1463,24 @@
       });
       btn.appendChild(editBtn);
 
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.symbol-edit-btn')) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        activePointerId = e.pointerId;
+        pendingId = sym.id;
+        activeSourceBtn = btn;
+        startX = e.clientX;
+        startY = e.clientY;
+        if (e.pointerType !== 'mouse') {
+          holdTimer = setTimeout(() => {
+            holdTimer = null;
+            if (pendingId === sym.id) startDragging(sym.id, btn);
+          }, 180);
+        }
+      });
+
       btn.addEventListener('click', () => {
+        if (suppressNextClick) return;
         toggleSymbolOnVerse(symbolPickerTarget.book, symbolPickerTarget.chapter, symbolPickerTarget.verse, sym.id);
         renderSymbolPickerGrid();
       });
@@ -2423,6 +2561,7 @@
     bookmarks = AB27Storage.getJSON(AB27Storage.KEYS.BOOKMARKS, []);
     verseSymbols = AB27Storage.getJSON(AB27Storage.KEYS.VERSE_SYMBOLS, {});
     symbolLabels = AB27Storage.getJSON(AB27Storage.KEYS.SYMBOL_LABELS, {});
+    symbolOrder = AB27Storage.getJSON(AB27Storage.KEYS.SYMBOL_ORDER, []);
     // Non focalizzare / scorrere al verso evidenziato ad ogni sincronizzazione
     renderChapter(currentChapter, activeVerse, { scroll: false });
     renderBookmarks();
