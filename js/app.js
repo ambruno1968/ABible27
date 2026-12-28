@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.5.0';
+  const APP_VERSION = '1.5.1';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -1127,29 +1127,103 @@
     if (el) el.textContent = String(countAllSymbolAssignments());
   }
 
-  function openSymbolPicker(book = currentBook, chapter = currentChapter, verse = activeVerse) {
-    symbolPickerTarget = { book, chapter: Number(chapter), verse: Number(verse) };
+  function formatVersesLabel(verses) {
+    const sorted = [...new Set(verses.map((v) => Number(v)).filter((v) => v > 0))].sort((a, b) => a - b);
+    if (sorted.length === 0) return '1';
+    if (sorted.length === 1) return String(sorted[0]);
+    const isContiguous = sorted.every((v, i) => i === 0 || v === sorted[i - 1] + 1);
+    return isContiguous
+      ? `${sorted[0]}-${sorted[sorted.length - 1]}`
+      : sorted.join(', ');
+  }
+
+  function getSelectedVersesFromRange(range) {
+    if (!range || range.collapsed) return [];
+    const reader = document.getElementById('reader');
+    if (!reader) return [];
+    const result = [];
+    reader.querySelectorAll('.verse-text').forEach((vt) => {
+      try {
+        if (!range.intersectsNode(vt)) return;
+        const vtRange = document.createRange();
+        vtRange.selectNodeContents(vt);
+        // Ignore zero-length edge touches at start/end of adjacent verses
+        if (range.compareBoundaryPoints(Range.END_TO_START, vtRange) >= 0) return;
+        if (range.compareBoundaryPoints(Range.START_TO_END, vtRange) <= 0) return;
+        const vNum = Number(vt.dataset.verse);
+        if (vNum > 0) result.push(vNum);
+      } catch (_) {}
+    });
+    return [...new Set(result)].sort((a, b) => a - b);
+  }
+
+  function openSymbolPicker(book = currentBook, chapter = currentChapter, verseOrVerses = activeVerse) {
+    const rawList = Array.isArray(verseOrVerses) ? verseOrVerses : [verseOrVerses];
+    const verses = [...new Set(rawList.map((v) => Number(v)).filter((v) => v > 0))].sort((a, b) => a - b);
+    const targetVerses = verses.length > 0 ? verses : [Number(activeVerse) || 1];
+    symbolPickerTarget = { book, chapter: Number(chapter), verses: targetVerses };
     const refEl = document.getElementById('symbol-picker-ref');
-    if (refEl) refEl.textContent = `${symbolPickerTarget.book} ${symbolPickerTarget.chapter}:${symbolPickerTarget.verse}`;
+    if (refEl) {
+      const label = formatVersesLabel(targetVerses);
+      refEl.textContent = targetVerses.length > 1
+        ? `${symbolPickerTarget.book} ${symbolPickerTarget.chapter}:${label} (${targetVerses.length} versi)`
+        : `${symbolPickerTarget.book} ${symbolPickerTarget.chapter}:${label}`;
+    }
     renderSymbolPickerGrid();
     document.getElementById('symbol-picker-modal')?.classList.add('open');
+  }
+
+  function toggleSymbolOnVerses(book, chapter, verses, symbolId) {
+    const list = Array.isArray(verses) ? verses : [verses];
+    const allHave = list.every((v) => getSymbolsForVerse(book, chapter, v).includes(symbolId));
+    list.forEach((v) => {
+      const key = noteKey(book, chapter, v);
+      const current = getSymbolsForVerse(book, chapter, v);
+      const idx = current.indexOf(symbolId);
+      if (allHave) {
+        if (idx >= 0) current.splice(idx, 1);
+      } else {
+        if (idx < 0) current.push(symbolId);
+      }
+      if (current.length > 0) {
+        verseSymbols[key] = current;
+      } else {
+        delete verseSymbols[key];
+      }
+      refreshVerseSymbolsInDOM(book, chapter, v);
+    });
+    AB27Storage.setJSON(AB27Storage.KEYS.VERSE_SYMBOLS, verseSymbols);
+    updateSymbolsCountBadge();
+    AB27DriveSync.notifyLocalChange();
   }
 
   function renderSymbolPickerGrid() {
     const grid = document.getElementById('symbol-picker-grid');
     const clearBtn = document.getElementById('btn-clear-verse-symbols');
     if (!grid || !symbolPickerTarget) return;
-    const assigned = new Set(getSymbolsForVerse(symbolPickerTarget.book, symbolPickerTarget.chapter, symbolPickerTarget.verse));
+    const targetVerses = symbolPickerTarget.verses || [symbolPickerTarget.verse || 1];
+    const perVerseSets = targetVerses.map((v) => new Set(getSymbolsForVerse(symbolPickerTarget.book, symbolPickerTarget.chapter, v)));
+    const anyAssigned = new Set();
+    perVerseSets.forEach((s) => s.forEach((id) => anyAssigned.add(id)));
+
     if (clearBtn) {
-      clearBtn.style.display = assigned.size > 0 ? 'inline-flex' : 'none';
-      clearBtn.textContent = assigned.size > 1 ? `🗑️ Rimuovi tutti (${assigned.size})` : '🗑️ Rimuovi';
+      clearBtn.style.display = anyAssigned.size > 0 ? 'inline-flex' : 'none';
+      clearBtn.textContent = targetVerses.length > 1
+        ? '🗑️ Rimuovi dai selezionati'
+        : (anyAssigned.size > 1 ? `🗑️ Rimuovi tutti (${anyAssigned.size})` : '🗑️ Rimuovi');
     }
     grid.innerHTML = '';
     RELIGIOUS_SYMBOLS.forEach((sym) => {
       const label = getSymbolLabel(sym);
+      const allSelected = perVerseSets.length > 0 && perVerseSets.every((s) => s.has(sym.id));
+      const someSelected = !allSelected && perVerseSets.some((s) => s.has(sym.id));
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `symbol-chip${assigned.has(sym.id) ? ' selected' : ''}`;
+      btn.className = `symbol-chip${allSelected ? ' selected' : ''}`;
+      if (someSelected) {
+        btn.style.borderStyle = 'dashed';
+        btn.style.borderColor = 'var(--accent)';
+      }
       btn.innerHTML = label
         ? `<span class="sym-glyph">${sym.char}</span><span>${escapeHtml(label)}</span>`
         : `<span class="sym-glyph">${sym.char}</span><span style="color:var(--text-muted);font-size:0.66rem;font-style:italic;">+ nome</span>`;
@@ -1172,7 +1246,7 @@
       btn.appendChild(editBtn);
 
       btn.addEventListener('click', () => {
-        toggleSymbolOnVerse(symbolPickerTarget.book, symbolPickerTarget.chapter, symbolPickerTarget.verse, sym.id);
+        toggleSymbolOnVerses(symbolPickerTarget.book, symbolPickerTarget.chapter, targetVerses, sym.id);
         renderSymbolPickerGrid();
       });
       grid.appendChild(btn);
@@ -1180,12 +1254,22 @@
   }
 
   function clearSymbolsOnVerse(book, chapter, verse) {
-    const key = noteKey(book, chapter, verse);
-    if (!verseSymbols[key]) return;
-    delete verseSymbols[key];
+    clearSymbolsOnVerses(book, chapter, [verse]);
+  }
+
+  function clearSymbolsOnVerses(book, chapter, verses) {
+    let changed = false;
+    (Array.isArray(verses) ? verses : [verses]).forEach((v) => {
+      const key = noteKey(book, chapter, v);
+      if (verseSymbols[key]) {
+        delete verseSymbols[key];
+        changed = true;
+      }
+      refreshVerseSymbolsInDOM(book, chapter, v);
+    });
+    if (!changed) return;
     AB27Storage.setJSON(AB27Storage.KEYS.VERSE_SYMBOLS, verseSymbols);
     updateSymbolsCountBadge();
-    refreshVerseSymbolsInDOM(book, chapter, verse);
     AB27DriveSync.notifyLocalChange();
   }
 
@@ -2529,10 +2613,15 @@
       const sel = window.getSelection();
       if (sel && !sel.isCollapsed && sel.toString().trim().length > 0 && reader) {
         const range = sel.getRangeAt(0);
-        const common = range.commonAncestorContainer;
-        const el = common.nodeType === 1 ? common : common.parentElement;
-        if (el && reader.contains(el) && el.closest('.verse-text')) {
+        const selectedVerses = getSelectedVersesFromRange(range);
+        if (selectedVerses.length > 0) {
           savedSelectionRange = range.cloneRange();
+          const selSymBtn = document.getElementById('btn-sel-symbol');
+          if (selSymBtn) {
+            selSymBtn.textContent = selectedVerses.length > 1
+              ? `✝️ Simbolo (${selectedVerses.length}v)`
+              : '✝️ Simbolo';
+          }
           const rect = savedSelectionRange.getBoundingClientRect();
           hideVerseQuickBar();
           showSelectionActions(rect.left + rect.width / 2, rect.top, rect.bottom);
@@ -2712,18 +2801,17 @@
     document.getElementById('btn-sel-symbol')?.addEventListener('pointerdown', (e) => e.preventDefault());
     document.getElementById('btn-sel-symbol')?.addEventListener('click', () => {
       const range = savedSelectionRange || (window.getSelection()?.rangeCount > 0 ? window.getSelection().getRangeAt(0) : null);
-      const common = range?.commonAncestorContainer;
-      const vt = (common?.nodeType === 1 ? common : common?.parentElement)?.closest?.('.verse-text');
-      const targetVerse = vt ? Number(vt.dataset.verse) : activeVerse;
+      const selectedVerses = getSelectedVersesFromRange(range);
+      const targetVerses = selectedVerses.length > 0 ? selectedVerses : [activeVerse];
       hideSelectionActions();
-      openSymbolPicker(currentBook, currentChapter, targetVerse);
+      openSymbolPicker(currentBook, currentChapter, targetVerses);
     });
     document.getElementById('btn-close-symbol-picker')?.addEventListener('click', () => {
       document.getElementById('symbol-picker-modal')?.classList.remove('open');
     });
     document.getElementById('btn-clear-verse-symbols')?.addEventListener('click', () => {
       if (!symbolPickerTarget) return;
-      clearSymbolsOnVerse(symbolPickerTarget.book, symbolPickerTarget.chapter, symbolPickerTarget.verse);
+      clearSymbolsOnVerses(symbolPickerTarget.book, symbolPickerTarget.chapter, symbolPickerTarget.verses);
       renderSymbolPickerGrid();
     });
     document.getElementById('btn-done-symbol-picker')?.addEventListener('click', () => {
