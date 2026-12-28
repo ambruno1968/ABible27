@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.5.10';
+  const APP_VERSION = '1.5.11';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -2318,7 +2318,8 @@
   }
 
   async function searchBiblicalDictionary(rawQuery) {
-    const query = (rawQuery || '').trim();
+    const cleaned = (rawQuery || '').trim().replace(/^(?:dell|all|nell|sull|dall|l|d|un)['’]/i, '');
+    const query = cleaned || (rawQuery || '').trim();
     const resultsEl = document.getElementById('bibdict-results');
     const inputEl = document.getElementById('bibdict-search-input');
     if (inputEl && inputEl.value !== query) inputEl.value = query;
@@ -2897,6 +2898,11 @@
     let selChangeTimer = null;
 
     function syncSelectionFromWindow() {
+      if (document.getElementById('study-panel')?.classList.contains('mobile-open') ||
+          document.querySelector('.modal-backdrop.open')) {
+        hideSelectionActions();
+        return;
+      }
       const sel = window.getSelection();
       if (sel && !sel.isCollapsed && sel.toString().trim().length > 0 && reader) {
         const range = sel.getRangeAt(0);
@@ -2911,6 +2917,27 @@
         }
       }
       hideSelectionActions();
+    }
+
+    function clearTextSelectionAfterAction() {
+      clearTimeout(selChangeTimer);
+      savedSelectionRange = null;
+      try {
+        window.getSelection()?.removeAllRanges();
+      } catch (_) {}
+      hideSelectionActions();
+    }
+
+    function openStudyTab(tabName) {
+      const panel = document.getElementById('study-panel');
+      panel?.classList.remove('panel-collapsed');
+      document.querySelectorAll('.study-tab-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.study-tab-pane').forEach((p) => p.classList.remove('active'));
+      document.querySelector(`.study-tab-btn[data-tab="${tabName}"]`)?.classList.add('active');
+      document.getElementById(`tab-${tabName}`)?.classList.add('active');
+      if (isMobilePhone()) {
+        openMobileNotesDrawer();
+      }
     }
 
     reader?.addEventListener('scroll', hideVerseQuickBar, { passive: true });
@@ -2999,16 +3026,15 @@
       const common = range?.commonAncestorContainer;
       const vt = (common?.nodeType === 1 ? common : common?.parentElement)?.closest?.('.verse-text');
       const vNum = vt ? Number(vt.dataset.verse) : activeVerse;
-      hideSelectionActions();
+      clearTextSelectionAfterAction();
       shareBibleText(text, currentBook, currentChapter, vNum, currentVersion);
     });
     document.getElementById('btn-sel-dict')?.addEventListener('pointerdown', (e) => e.preventDefault());
     document.getElementById('btn-sel-dict')?.addEventListener('click', () => {
       const text = savedSelectionRange?.toString().trim() || window.getSelection()?.toString().trim();
-      hideSelectionActions();
+      clearTextSelectionAfterAction();
       if (text) {
-        if (isMobilePhone()) openMobileNotesDrawer();
-        document.querySelector('.study-tab-btn[data-tab="dictionary"]')?.click();
+        openStudyTab('dictionary');
         searchOnlineDictionary(text);
       }
     });
@@ -3016,10 +3042,9 @@
     document.getElementById('btn-sel-bibdict')?.addEventListener('pointerdown', (e) => e.preventDefault());
     document.getElementById('btn-sel-bibdict')?.addEventListener('click', () => {
       const text = savedSelectionRange?.toString().trim() || window.getSelection()?.toString().trim();
-      hideSelectionActions();
+      clearTextSelectionAfterAction();
       if (text) {
-        if (isMobilePhone()) openMobileNotesDrawer();
-        document.querySelector('.study-tab-btn[data-tab="bibdict"]')?.click();
+        openStudyTab('bibdict');
         searchBiblicalDictionary(text);
       }
     });
@@ -3111,7 +3136,7 @@
       const common = range?.commonAncestorContainer;
       const vt = (common?.nodeType === 1 ? common : common?.parentElement)?.closest?.('.verse-text');
       const targetVerse = vt ? Number(vt.dataset.verse) : activeVerse;
-      hideSelectionActions();
+      clearTextSelectionAfterAction();
       openSymbolPicker(currentBook, currentChapter, targetVerse);
     });
     document.getElementById('btn-close-symbol-picker')?.addEventListener('click', () => {
