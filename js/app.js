@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.5.11';
+  const APP_VERSION = '1.5.12';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -1951,7 +1951,10 @@
     }
 
     const existing = myNotes[activeNoteKey];
-    if (titleInput) titleInput.value = existing?.title || '';
+    if (titleInput) {
+      titleInput.value = existing?.title || '';
+      titleInput.classList.remove('title-required-error');
+    }
 
     if (existing?.html) {
       editor.innerHTML = sanitizeNoteHtml(existing.html);
@@ -1965,13 +1968,128 @@
     if (deleteBtn) deleteBtn.style.display = hasContent ? 'inline-flex' : 'none';
     if (statusEl) statusEl.textContent = existing?.updatedAt ? 'Salvata' : 'Nessuna nota';
 
+    renderNoteAttachments(existing);
+    updateAttachButtonState();
     renderVerseNotesBar(book, chapter, verse, verseNotes);
     updateNoteToolbarState();
   }
 
-  function saveCurrentEditorNote() {
+  function formatFileSize(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function updateAttachButtonState() {
+    const attachBtn = document.getElementById('btn-attach-note-file');
     const editor = document.getElementById('my-note-editor');
     const titleInput = document.getElementById('my-note-title');
+    if (!attachBtn || !editor) return;
+    const title = titleInput?.value.trim() || '';
+    const text = htmlToPlainText(sanitizeNoteHtml(editor.innerHTML)).trim();
+    const canAttach = Boolean(title && text);
+    attachBtn.disabled = !canAttach;
+    attachBtn.title = canAttach
+      ? 'Allega file in Google Drive/ABible27/DOCUMENTI'
+      : 'Inserisci titolo e testo della nota prima di allegare un file';
+  }
+
+  function renderNoteAttachments(noteObj) {
+    const wrap = document.getElementById('note-attachments-list');
+    if (!wrap) return;
+    const list = Array.isArray(noteObj?.attachments) ? noteObj.attachments : [];
+    if (list.length === 0) {
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.innerHTML = '';
+    list.forEach((att, idx) => {
+      const chip = document.createElement('div');
+      chip.className = 'note-attachment-chip';
+      const safeUrl = att.webViewLink || `https://drive.google.com/file/d/${encodeURIComponent(att.id || '')}/view`;
+      chip.innerHTML = `
+        <a class="note-attachment-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener" title="${escapeHtml(att.name || 'Documento')}">📎 ${escapeHtml(att.name || 'Documento')}</a>
+        <span class="note-attachment-size">${formatFileSize(att.size)}</span>
+        <button type="button" class="btn-icon-sm btn-remove-attachment" title="Rimuovi allegato">✕</button>
+      `;
+      chip.querySelector('.btn-remove-attachment')?.addEventListener('click', async () => {
+        if (!confirm(`Rimuovere l'allegato "${att.name}" dalla nota (e da Drive/ABible27/DOCUMENTI)?`)) return;
+        const key = activeNoteKey;
+        const curr = key ? myNotes[key] : null;
+        if (!curr || !Array.isArray(curr.attachments)) return;
+        curr.attachments.splice(idx, 1);
+        if (curr.attachments.length === 0) delete curr.attachments;
+        curr.updatedAt = new Date().toISOString();
+        AB27Storage.setJSON(AB27Storage.KEYS.MY_NOTES, myNotes);
+        AB27DriveSync.notifyLocalChange();
+        renderNoteAttachments(curr);
+        renderNotesList();
+        if (att.id) {
+          await AB27DriveSync.deleteAttachment(att.id);
+        }
+      });
+      wrap.appendChild(chip);
+    });
+  }
+
+  async function handleNoteAttachmentSelected(file) {
+    if (!file) return;
+    const editor = document.getElementById('my-note-editor');
+    const titleInput = document.getElementById('my-note-title');
+    const statusEl = document.getElementById('note-save-status');
+    const attachBtn = document.getElementById('btn-attach-note-file');
+    if (!editor) return;
+
+    const title = titleInput?.value.trim() || '';
+    const text = htmlToPlainText(sanitizeNoteHtml(editor.innerHTML)).trim();
+    if (!title || !text) {
+      if (titleInput && !title) {
+        titleInput.classList.add('title-required-error');
+        titleInput.focus();
+      }
+      alert('Per allegare un file deve esistere una nota con titolo e testo.');
+      return;
+    }
+
+    // Ensure the note itself is saved first
+    saveCurrentEditorNote({ explicit: true });
+    const key = activeNoteKey;
+    if (!key || !myNotes[key]) return;
+
+    if (!AB27DriveSync.isConnected()) {
+      alert('Accedi prima al Cloud Google Drive per salvare gli allegati in ABible27/DOCUMENTI.');
+      document.getElementById('sync-modal')?.classList.add('open');
+      return;
+    }
+
+    if (attachBtn) attachBtn.disabled = true;
+    if (statusEl) statusEl.textContent = 'Caricamento allegato su Drive...';
+
+    try {
+      const meta = await AB27DriveSync.uploadAttachment(file);
+      if (!Array.isArray(myNotes[key].attachments)) {
+        myNotes[key].attachments = [];
+      }
+      myNotes[key].attachments.push(meta);
+      myNotes[key].updatedAt = new Date().toISOString();
+      AB27Storage.setJSON(AB27Storage.KEYS.MY_NOTES, myNotes);
+      AB27DriveSync.notifyLocalChange();
+      renderNoteAttachments(myNotes[key]);
+      renderNotesList();
+      if (statusEl) statusEl.textContent = `✓ Allegato caricato in ABible27/DOCUMENTI`;
+    } catch (err) {
+      if (statusEl) statusEl.textContent = '⚠️ Errore upload allegato';
+      alert(`Impossibile caricare l'allegato: ${err.message}`);
+    } finally {
+      updateAttachButtonState();
+    }
+  }
+
+  function saveCurrentEditorNote({ explicit = false } = {}) {
+    const editor = document.getElementById('my-note-editor');
+    const titleInput = document.getElementById('my-note-title');
+    const statusEl = document.getElementById('note-save-status');
     if (!editor) return;
     const book = editor.dataset.book || currentBook;
     const chapter = Number(editor.dataset.chapter) || currentChapter;
@@ -1984,9 +2102,22 @@
     const text = htmlToPlainText(html);
     const hasContent = Boolean(text || title);
 
+    // Titolo obbligatorio quando la nota ha testo
+    if (text && !title) {
+      if (titleInput) {
+        titleInput.classList.add('title-required-error');
+        if (explicit) titleInput.focus();
+      }
+      if (statusEl) statusEl.textContent = '⚠️ Titolo obbligatorio per salvare';
+      updateAttachButtonState();
+      return;
+    }
+
+    if (titleInput) titleInput.classList.remove('title-required-error');
+
     if (hasContent) {
       const prev = myNotes[key];
-      myNotes[key] = {
+      const nextNote = {
         id: key,
         book,
         chapter,
@@ -1997,6 +2128,10 @@
         createdAt: prev?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString()
       };
+      if (Array.isArray(prev?.attachments) && prev.attachments.length > 0) {
+        nextNote.attachments = prev.attachments;
+      }
+      myNotes[key] = nextNote;
     } else {
       delete myNotes[key];
       if (document.activeElement !== editor && editor.innerHTML !== '') {
@@ -2007,12 +2142,13 @@
     AB27Storage.setJSON(AB27Storage.KEYS.MY_NOTES, myNotes);
     AB27DriveSync.notifyLocalChange();
     updateVerseNoteBadge(book, chapter, verse);
+    renderNoteAttachments(myNotes[key]);
+    updateAttachButtonState();
     renderVerseNotesBar(book, chapter, verse, getNotesForVerse(book, chapter, verse));
     renderNotesList();
 
     const deleteBtn = document.getElementById('btn-delete-note');
     if (deleteBtn) deleteBtn.style.display = hasContent ? 'inline-flex' : 'none';
-    const statusEl = document.getElementById('note-save-status');
     if (statusEl) statusEl.textContent = hasContent ? '✓ Salvata' : 'Nota rimossa';
   }
 
@@ -2109,10 +2245,12 @@
       card.className = `note-card${n.key === activeNoteKey ? ' active-note-card' : ''}`;
       const previewHtml = n.html ? sanitizeNoteHtml(n.html) : plainTextToHtml(n.text || '');
       const multiTag = totalForVerse > 1 ? `<span>Nota ${nextIdx}/${totalForVerse}</span>` : '';
+      const attCount = Array.isArray(n.attachments) ? n.attachments.length : 0;
+      const attTag = attCount > 0 ? `<span title="${attCount} allegat${attCount === 1 ? 'o' : 'i'}">📎 ${attCount}</span>` : '';
       const titleHtml = n.title?.trim() ? `<div class="note-card-title">${escapeHtml(n.title.trim())}</div>` : '';
 
       card.innerHTML = `
-        <div class="note-card-ref"><span>📝 ${escapeHtml(n.book)} ${n.chapter}:${n.verse}</span>${multiTag}</div>
+        <div class="note-card-ref"><span>📝 ${escapeHtml(n.book)} ${n.chapter}:${n.verse}</span><span style="display:inline-flex;gap:0.35rem;">${attTag}${multiTag}</span></div>
         ${titleHtml}
         <div class="note-card-preview">${previewHtml}</div>
       `;
@@ -2787,6 +2925,7 @@
       if (!htmlToPlainText(noteEditor.innerHTML).trim() && noteEditor.innerHTML === '<br>') {
         noteEditor.innerHTML = '';
       }
+      updateAttachButtonState();
       scheduleNoteSave();
       updateNoteToolbarState();
     });
@@ -2808,7 +2947,13 @@
     noteEditor?.addEventListener('mouseup', updateNoteToolbarState);
     document.addEventListener('selectionchange', updateNoteToolbarState);
 
-    noteTitleInput?.addEventListener('input', scheduleNoteSave);
+    noteTitleInput?.addEventListener('input', () => {
+      if (noteTitleInput.value.trim()) {
+        noteTitleInput.classList.remove('title-required-error');
+      }
+      updateAttachButtonState();
+      scheduleNoteSave();
+    });
 
     document.getElementById('note-format-toolbar')?.addEventListener('pointerdown', (e) => {
       if (e.target.closest('.note-fmt-btn')) e.preventDefault();
@@ -2835,10 +2980,17 @@
     });
 
     document.getElementById('btn-move-note')?.addEventListener('click', moveActiveNoteToVerse);
+    document.getElementById('btn-attach-note-file')?.addEventListener('click', () => {
+      document.getElementById('note-attachment-file-input')?.click();
+    });
+    document.getElementById('note-attachment-file-input')?.addEventListener('change', (e) => {
+      handleNoteAttachmentSelected(e.target.files?.[0]);
+      e.target.value = '';
+    });
     document.getElementById('btn-save-note')?.addEventListener('click', () => {
       clearTimeout(noteSaveTimer);
       noteSaveTimer = null;
-      saveCurrentEditorNote();
+      saveCurrentEditorNote({ explicit: true });
     });
     document.getElementById('btn-delete-note')?.addEventListener('click', () => {
       if (!noteEditor || !confirm('Eliminare questa nota?')) return;

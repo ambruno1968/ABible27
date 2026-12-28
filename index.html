@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ABible27 v1.5.11</title>
-  <link rel="manifest" href="manifest.json?v=1.5.11">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1.5.11">
-  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=1.5.11">
-  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=1.5.11">
+  <title>ABible27 v1.5.12</title>
+  <link rel="manifest" href="manifest.json?v=1.5.12">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1.5.12">
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=1.5.12">
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=1.5.12">
   <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -676,6 +676,48 @@
       font-size: 0.84rem;
       font-weight: 600;
       padding: 0.38rem 0.6rem;
+    }
+    #my-note-title.title-required-error {
+      border-color: var(--danger) !important;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.22);
+    }
+
+    .note-attachments-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+    .note-attachment-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0.28rem 0.5rem;
+      font-size: 0.76rem;
+    }
+    .note-attachment-link {
+      color: var(--accent);
+      text-decoration: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+    .note-attachment-link:hover {
+      text-decoration: underline;
+    }
+    .note-attachment-size {
+      color: var(--text-muted);
+      font-size: 0.7rem;
+      flex-shrink: 0;
+    }
+    #btn-attach-note-file:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     .note-format-toolbar {
@@ -1529,7 +1571,7 @@
 
         <div id="verse-notes-bar" class="verse-notes-bar"></div>
 
-        <input type="text" id="my-note-title" placeholder="Titolo nota (opzionale)..." maxlength="80">
+        <input type="text" id="my-note-title" placeholder="Titolo nota (obbligatorio)..." maxlength="80" required>
 
         <div>
           <div class="note-format-toolbar" id="note-format-toolbar" role="toolbar" aria-label="Formattazione nota">
@@ -1549,13 +1591,17 @@
           <div id="my-note-editor" contenteditable="true" data-placeholder="Scrivi qui la tua nota per questo verso..."></div>
         </div>
 
-        <div class="note-actions-row">
+        <div class="note-actions-row" style="flex-wrap:wrap;">
           <span id="note-save-status" style="font-size:0.76rem;color:var(--text-muted);">Nessuna nota</span>
-          <div style="display:flex;gap:0.4rem;">
+          <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+            <button type="button" id="btn-attach-note-file" class="btn-secondary" style="font-size:0.76rem;padding:0.38rem 0.58rem;" title="Allega un documento in Drive/ABible27/DOCUMENTI (disponibile dopo aver salvato una nota con titolo e testo)" disabled>📎 Allega</button>
+            <input type="file" id="note-attachment-file-input" accept=".txt,.md,.rtf,.csv,.doc,.docx,.odt,.pdf,.html,.htm,.json" style="display:none;">
             <button type="button" id="btn-delete-note" class="btn-danger" style="display:none;font-size:0.78rem;">Elimina</button>
             <button type="button" id="btn-save-note" class="btn-primary" style="font-size:0.78rem;">Salva Nota</button>
           </div>
         </div>
+
+        <div id="note-attachments-list" class="note-attachments-wrap"></div>
 
         <div class="notes-scope-bar">
           <button type="button" class="notes-scope-btn active" data-scope="chapter">Note del capitolo</button>
@@ -1729,7 +1775,7 @@
       </div>
 
       <div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.85rem;">
-        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.5.11</span></div>
+        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.5.12</span></div>
         <div style="margin-top:0.4rem;font-size:0.95rem;">Creatore: <strong>BAM68</strong></div>
         <div style="margin-top:0.35rem;font-size:0.8rem;color:var(--text-muted);">
           Versioni incluse: NR 2006, Nuova Diodati, Riveduta 2020.<br>
@@ -1755,6 +1801,7 @@
       <details style="text-align:left;background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.75rem 0.85rem;font-size:0.79rem;line-height:1.48;">
         <summary style="cursor:pointer;font-weight:700;color:var(--accent);">📋 Log aggiornamenti (dalla v1.0.0)</summary>
         <div style="margin-top:0.55rem;max-height:210px;overflow-y:auto;padding-right:0.35rem;display:flex;flex-direction:column;gap:0.45rem;scrollbar-width:thin;scrollbar-color:var(--border) var(--bg-primary);">
+          <div><strong>v1.5.12</strong> <span style="color:var(--text-muted);">(28/12/2026)</span> — Titolo nota obbligatorio e allegati documenti/testo (.txt, .md, .rtf, .csv, .doc/.docx, .odt, .pdf, .html, .json) salvati in <code>Drive/ABible27/DOCUMENTI</code> (disponibili solo con nota completa di titolo e testo).</div>
           <div><strong>v1.5.11</strong> <span style="color:var(--text-muted);">(28/12/2026)</span> — Fix doppio click su <em>Diz. Biblico</em>/<em>Dizionario</em>/<em>Simbolo</em> (rimozione selezione dopo l'azione, blocco riapertura barra) e riconoscimento elisioni italiane (es. <em>d'Israele</em> → <em>Israele</em>).</div>
           <div><strong>v1.5.10</strong> <span style="color:var(--text-muted);">(28/12/2026)</span> — Fix riordino icone dei temi su smartphone Android/iOS tramite eventi touch nativi (pressione breve + feedback aptico).</div>
           <div><strong>v1.5.9</strong> <span style="color:var(--text-muted);">(28/12/2026)</span> — Blocco menu contestuali Android, pulsante <em>Condividi</em> nella selezione testo e nell'Indice sottolineature, e fix riordino icone temi (drag-and-drop mouse/touch).</div>

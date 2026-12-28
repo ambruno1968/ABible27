@@ -5,6 +5,7 @@
 const AB27DriveSync = (() => {
   const DEFAULT_CLIENT_ID = '1052220339016-73rfh5oqv1076um2h8lh4enlu1dfdihb.apps.googleusercontent.com';
   const DRIVE_FOLDER_NAME = 'ABible27';
+  const DRIVE_DOCS_FOLDER_NAME = 'DOCUMENTI';
   const DRIVE_FILE_NAME = 'abible27_notes_sync.json';
   const SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
 
@@ -20,6 +21,7 @@ const AB27DriveSync = (() => {
   let periodicSyncTimer = null;
   let startupSyncDone = false;
   let cachedFolderId = null;
+  let cachedDocsFolderId = null;
   let cachedFileId = null;
   let hasPendingLocalChanges = false;
   let pendingFollowUpPush = false;
@@ -273,6 +275,7 @@ const AB27DriveSync = (() => {
     tokenExpiresAt = 0;
     currentUser = null;
     cachedFolderId = null;
+    cachedDocsFolderId = null;
     cachedFileId = null;
     hasPendingLocalChanges = false;
     localStorage.removeItem(AB27Storage.KEYS.GOOGLE_SESSION);
@@ -373,6 +376,84 @@ const AB27DriveSync = (() => {
     const created = await createRes.json();
     cachedFolderId = created.id;
     return cachedFolderId;
+  }
+
+  async function ensureDriveDocsFolder() {
+    if (cachedDocsFolderId) return cachedDocsFolderId;
+    const parentId = await ensureDriveFolder();
+    const q = encodeURIComponent(
+      `name='${DRIVE_DOCS_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and '${parentId}' in parents and trashed=false`
+    );
+    const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`);
+    if (!res.ok) throw new Error(`Drive subfolder search HTTP ${res.status}`);
+    const data = await res.json();
+    if (data.files?.[0]?.id) {
+      cachedDocsFolderId = data.files[0].id;
+      return cachedDocsFolderId;
+    }
+
+    const createRes = await driveFetch('https://www.googleapis.com/drive/v3/files', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: DRIVE_DOCS_FOLDER_NAME,
+        mimeType: 'application/vnd.google-apps.folder',
+        parents: [parentId]
+      })
+    });
+    if (!createRes.ok) throw new Error(`Drive subfolder create HTTP ${createRes.status}`);
+    const created = await createRes.json();
+    cachedDocsFolderId = created.id;
+    return cachedDocsFolderId;
+  }
+
+  function isConnected() {
+    return Boolean(currentUser && accessToken && Date.now() < tokenExpiresAt);
+  }
+
+  async function uploadAttachment(file) {
+    if (!(await ensureToken(false))) {
+      throw new Error('Accedi prima al Cloud Google Drive per allegare file.');
+    }
+    const folderId = await ensureDriveDocsFolder();
+    const metadata = {
+      name: file.name,
+      parents: [folderId]
+    };
+    const formData = new FormData();
+    formData.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+    formData.append('file', file, file.name);
+
+    const res = await driveFetch(
+      'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,size,webViewLink',
+      { method: 'POST', body: formData }
+    );
+    if (!res.ok) {
+      cachedDocsFolderId = null;
+      throw new Error(`Upload allegato fallito (HTTP ${res.status})`);
+    }
+    const uploaded = await res.json();
+    return {
+      id: uploaded.id,
+      name: uploaded.name || file.name,
+      mimeType: uploaded.mimeType || file.type || 'text/plain',
+      size: Number(uploaded.size || file.size || 0),
+      webViewLink: uploaded.webViewLink || `https://drive.google.com/file/d/${uploaded.id}/view`,
+      uploadedAt: new Date().toISOString()
+    };
+  }
+
+  async function deleteAttachment(fileId) {
+    if (!fileId) return;
+    if (!(await ensureToken(true))) return;
+    try {
+      const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`, {
+        method: 'DELETE'
+      });
+      if (!res.ok && res.status !== 404) {
+        console.warn('Drive delete attachment HTTP', res.status);
+      }
+    } catch (_) {}
   }
 
   async function findDriveFile(folderId) {
@@ -621,5 +702,5 @@ const AB27DriveSync = (() => {
     }, 60000);
   }
 
-  return { init, refreshUI, notifyLocalChange };
+  return { init, refreshUI, notifyLocalChange, isConnected, uploadAttachment, deleteAttachment };
 })();
