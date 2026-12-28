@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ABible27 v1.5.2</title>
+  <title>ABible27 v1.5.3</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -1174,13 +1174,14 @@
 
       #mobile-backdrop {
         z-index: 58;
+        background: rgba(0, 0, 0, 0.25);
       }
 
-      /* Popup a schermo quasi intero per le schede/note su smartphone */
+      /* Popup su smartphone: lascia visibili a sinistra numeri verso, icona note e simboli/evidenziazioni tema */
       aside#study-panel {
         display: none;
         position: fixed;
-        inset: 10px 8px calc(10px + env(safe-area-inset-bottom)) 8px;
+        inset: 10px 6px calc(10px + env(safe-area-inset-bottom)) clamp(68px, 21vw, 96px);
         width: auto;
         max-width: none;
         height: auto;
@@ -1557,7 +1558,7 @@
       </div>
 
       <div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:0.85rem;">
-        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.5.2</span></div>
+        <div style="font-size:1.15rem;font-weight:800;color:var(--accent);">ABible27 <span id="credits-version-badge" style="font-size:0.82rem;background:var(--bg-surface);padding:0.15rem 0.45rem;border-radius:6px;border:1px solid var(--border);">v1.5.3</span></div>
         <div style="margin-top:0.4rem;font-size:0.95rem;">Creatore: <strong>BAM68</strong></div>
         <div style="margin-top:0.35rem;font-size:0.8rem;color:var(--text-muted);">
           Versioni incluse: NR 2006, Nuova Diodati, Riveduta 2020.<br>
