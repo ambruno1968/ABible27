@@ -3,7 +3,7 @@
  * PWA optimized for ChromeOS Tablet (full study workspace) and Android Phone (Bible + Notes only)
  */
 (() => {
-  const APP_VERSION = '1.5.8';
+  const APP_VERSION = '1.5.9';
   const PUBLIC_PWA_URL = 'https://ambruno1968.github.io/ABible27/';
   const BUILT_IN_VERSIONS = [
     { name: 'NR 2006', url: './data/default_bible.json' },
@@ -1061,6 +1061,30 @@
     AB27DriveSync.notifyLocalChange();
   }
 
+  async function shareBibleText(text, book, chapter, verse, version = currentVersion) {
+    const clean = String(text || '').trim();
+    if (!clean) {
+      alert('Seleziona prima del testo da condividere.');
+      return;
+    }
+    const ref = `${book} ${chapter}:${verse} (${version})`;
+    const sharePayload = `«${clean}»\n— ${ref}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: ref, text: sharePayload });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(sharePayload);
+      alert('Testo copiato negli appunti, pronto per essere condiviso!');
+    } catch {
+      prompt('Copia questo testo per condividerlo:', sharePayload);
+    }
+  }
+
   // --- HIGHLIGHTS INDEX POPUP ---
   function getAllHighlightEntries() {
     const list = [];
@@ -1159,10 +1183,19 @@
       card.innerHTML = `
         <div class="highlight-index-head">
           <span>🎨 ${escapeHtml(item.book)} ${item.chapter}:${item.verse} <span style="color:var(--text-muted);font-weight:400;">(${escapeHtml(item.version)})</span></span>
-          <button type="button" class="btn-icon-sm btn-remove-hl-entry" title="Rimuovi sottolineature da questo verso">✕</button>
+          <div style="display:flex;gap:0.15rem;flex-shrink:0;">
+            <button type="button" class="btn-icon-sm btn-share-hl-entry" title="Condividi sottolineatura">📤</button>
+            <button type="button" class="btn-icon-sm btn-remove-hl-entry" title="Rimuovi sottolineature da questo verso">✕</button>
+          </div>
         </div>
         <div class="highlight-index-snippet">${temp.innerHTML}</div>
       `;
+
+      card.querySelector('.btn-share-hl-entry').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const snippetToShare = item.highlightedTexts.join(' … ');
+        shareBibleText(snippetToShare, item.book, item.chapter, item.verse, item.version);
+      });
 
       card.querySelector('.btn-remove-hl-entry').addEventListener('click', (e) => {
         e.stopPropagation();
@@ -1378,9 +1411,9 @@
       if (activePointerId !== e.pointerId) return;
       if (!draggingId && pendingId && activeSourceBtn) {
         const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
-        if (e.pointerType === 'mouse' && dist > 6) {
+        if (e.pointerType === 'mouse' && dist > 4) {
           startDragging(pendingId, activeSourceBtn);
-        } else if (e.pointerType !== 'mouse' && dist > 10 && holdTimer) {
+        } else if (e.pointerType !== 'mouse' && dist > 12 && holdTimer) {
           // User is scrolling the grid on touch before long-press triggered
           clearTimeout(holdTimer);
           holdTimer = null;
@@ -1390,12 +1423,15 @@
       }
       if (!draggingId) return;
       e.preventDefault();
+      // .is-dragging has pointer-events:none so elementFromPoint hits the target chip underneath
       const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.symbol-chip');
       const nextTargetId = hit && grid.contains(hit) ? hit.dataset.symId : null;
-      if (nextTargetId !== dragOverId) {
-        grid.querySelectorAll('.symbol-chip.drag-over').forEach((el) => el.classList.remove('drag-over'));
-        dragOverId = nextTargetId && nextTargetId !== draggingId ? nextTargetId : null;
-        if (dragOverId && hit) hit.classList.add('drag-over');
+      if (nextTargetId && nextTargetId !== draggingId) {
+        if (nextTargetId !== dragOverId) {
+          grid.querySelectorAll('.symbol-chip.drag-over').forEach((el) => el.classList.remove('drag-over'));
+          dragOverId = nextTargetId;
+          hit.classList.add('drag-over');
+        }
       }
     };
 
@@ -1440,8 +1476,10 @@
       const label = getSymbolLabel(sym);
       const btn = document.createElement('button');
       btn.type = 'button';
+      btn.draggable = false;
       btn.dataset.symId = sym.id;
       btn.className = `symbol-chip${assigned.has(sym.id) ? ' selected' : ''}`;
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
       btn.innerHTML = label
         ? `<span class="sym-glyph">${sym.char}</span><span>${escapeHtml(label)}</span>`
         : `<span class="sym-glyph">${sym.char}</span><span style="color:var(--text-muted);font-size:0.66rem;font-style:italic;">+ nome</span>`;
@@ -1475,7 +1513,7 @@
           holdTimer = setTimeout(() => {
             holdTimer = null;
             if (pendingId === sym.id) startDragging(sym.id, btn);
-          }, 180);
+          }, 160);
         }
       });
 
@@ -2510,7 +2548,7 @@
       return;
     }
 
-    const barWidth = 340;
+    const barWidth = 430;
     const left = Math.min(window.innerWidth - barWidth - 12, Math.max(12, x - barWidth / 2));
     const top = (topY > 110) ? (topY - 48) : (bottomY + 12);
 
@@ -2888,7 +2926,9 @@
       selChangeTimer = setTimeout(syncSelectionFromWindow, 60);
     });
 
-    reader?.addEventListener('contextmenu', (e) => {
+    // Block annoying Android/browser context menus everywhere except text inputs & note editor
+    document.addEventListener('contextmenu', (e) => {
+      if (e.target.closest?.('input, textarea, #my-note-editor')) return;
       e.preventDefault();
     });
 
@@ -2907,6 +2947,16 @@
     underlineBtn?.addEventListener('click', (e) => {
       e.preventDefault();
       applyHighlightToSelection();
+    });
+    document.getElementById('btn-sel-share')?.addEventListener('pointerdown', (e) => e.preventDefault());
+    document.getElementById('btn-sel-share')?.addEventListener('click', () => {
+      const range = savedSelectionRange || (window.getSelection()?.rangeCount > 0 ? window.getSelection().getRangeAt(0) : null);
+      const text = range?.toString().trim() || window.getSelection()?.toString().trim();
+      const common = range?.commonAncestorContainer;
+      const vt = (common?.nodeType === 1 ? common : common?.parentElement)?.closest?.('.verse-text');
+      const vNum = vt ? Number(vt.dataset.verse) : activeVerse;
+      hideSelectionActions();
+      shareBibleText(text, currentBook, currentChapter, vNum, currentVersion);
     });
     document.getElementById('btn-sel-dict')?.addEventListener('pointerdown', (e) => e.preventDefault());
     document.getElementById('btn-sel-dict')?.addEventListener('click', () => {
